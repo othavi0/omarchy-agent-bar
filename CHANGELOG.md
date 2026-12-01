@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [11.0.9] - 2026-12-01
+
+### Changed
+
+- fix(popup): offer Use reset only for claude
+- test(popup): pin codex reset without Use reset
+
 ## [11.0.8] - 2026-11-18
 
 ### Changed

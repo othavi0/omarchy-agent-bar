@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "pluginId": "othavi0.agent-bar",
-  "version": "11.0.8",
+  "version": "11.0.9",
   "target": "x86_64-unknown-linux-gnu",
   "omarchyContract": 1,
   "minimumQuickshellVersion": "0.3.0",
-  "sourceCommit": "bb10dc9cf7d717c22cec7bd640263ec4dfcb9155",
-  "buildRun": "https://github.com/othavi0/omarchy-agent-bar/actions/runs/44371435775",
+  "sourceCommit": "a3701ced7a8ed1033103442d31b629cfad112eca",
+  "buildRun": "https://github.com/othavi0/omarchy-agent-bar/actions/runs/46644689748",
   "files": [
     {
       "path": "BarWidget.qml",
@@ -28,8 +28,8 @@
     },
     {
       "path": "CoreService.js",
-      "sha256": "0d8eba1d3f66da42dc8e7b4ec9194e3fe12404333b99a9db1a5a54f43e395aef",
-      "size": 13478,
+      "sha256": "0df796480d354d5d7a7cc70f8c0138fac277c0145ae6e45291772c516b76e18b",
+      "size": 13850,
       "mode": "0644"
     },
     {
@@ -40,8 +40,8 @@
     },
     {
       "path": "CoreView.js",
-      "sha256": "57aa43ee8631c04aaf21340bf560e918b7804bc02e391b1b2f5260eb4c2217fd",
-      "size": 30618,
+      "sha256": "69bba6ecf0bb3c9c3d0c72d77398ed293100a564fbca04f49b5e59d963b9a520",
+      "size": 30654,
       "mode": "0644"
     },
     {
@@ -82,7 +82,7 @@
     },
     {
       "path": "bin/agent-bar",
-      "sha256": "c40b3368f61160e136430ca6c7c7e1a69c65c0ee8da6601d431730b2bb049696",
+      "sha256": "6ecd93cd4763eeaf014b5351b86c9c936f35142e4aa982773b54153b029aca40",
       "size": 3040504,
       "mode": "0755"
     },
@@ -214,7 +214,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "2f9a496d22837c4866f9811cbc80d90ed28a6f4efdc1fc2cd8e07c57664a42c9",
+      "sha256": "432561c0eb73cfbf52ede1817a6e27aa9382bf628a1ae117ff90c8161dee1d88",
       "size": 627,
       "mode": "0644"
     },
