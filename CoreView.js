@@ -904,7 +904,7 @@ function actionsFor(provider, ui) {
   }
   // The popup picks the reset when the user clicks: straight to its
   // confirmation with one claimable, a choice with several.
-  if (resetsSummary(provider).visible) {
+  if (resetsSummary(provider).visible && Kernel.claimsResets(provider.id)) {
     out.push({
       id: "use_reset",
       kind: "use_reset",
