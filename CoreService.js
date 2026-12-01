@@ -2,7 +2,8 @@
 
 // Order must match Rust's catalog::PROVIDERS (src/providers/catalog.rs).
 var PROVIDERS = [
-  { id: "claude", name: "Claude", icon: "claude.png", closed: true, defaultEnabled: true },
+  { id: "claude", name: "Claude", icon: "claude.png", closed: true, defaultEnabled: true,
+    claimsResets: true },
   { id: "codex", name: "Codex", icon: "codex.png", closed: true, defaultEnabled: true },
   { id: "grok", name: "Grok", icon: "grok.svg", closed: true, defaultEnabled: false },
   { id: "antigravity", name: "Antigravity", icon: "antigravity.png", closed: true, defaultEnabled: false }
@@ -73,6 +74,16 @@ function runtimeHealth(stalledCount) {
 
 function isClosedProvider(providerId) {
   return !!CLOSED_PROVIDERS[String(providerId || "")]
+}
+
+// Whether `agent-bar reset <provider>` has a claim program (JSON-022F); a
+// provider without one shows its resets but offers no Use reset action.
+function claimsResets(providerId) {
+  for (var i = 0; i < PROVIDERS.length; i++) {
+    if (PROVIDERS[i].id === String(providerId || ""))
+      return !!PROVIDERS[i].claimsResets
+  }
+  return false
 }
 
 // QML property-var interop: nested arrays become array-like QVariantList where
