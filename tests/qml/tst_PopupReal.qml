@@ -274,6 +274,17 @@ TestCase {
     compare(visibleTexts(rowById("claude")).join("|").indexOf("reset left"), -1)
   }
 
+  function test_codex_reset_shows_its_note_without_a_use_reset_button() {
+    var env = F.normal()
+    env.providers[1].resets = [{ id: "codex-credits", kind: null, label: "Rate-limit resets",
+                                 available: 1, total: null, clears: [], expiresAt: null,
+                                 refillsAt: null, cooldownUntil: null, claimable: false }]
+    openRealPopup(env)
+    verify(visibleTexts(rowById("codex")).indexOf("1 reset left") >= 0, visibleTexts(rowById("codex")))
+    compare(ViewHarness.buttonsWithText(rowById("codex"), ["Use reset"]).length, 0,
+            "the helper claims only Claude resets")
+  }
+
   function test_long_reset_label_stays_out_of_the_group() {
     var env = F.normal()
     var reset = F.claudeReset(true)
