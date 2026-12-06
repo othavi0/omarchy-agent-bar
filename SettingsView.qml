@@ -39,6 +39,9 @@ Item {
     return "remaining"
   }
 
+  readonly property bool showWeekly: Core.displayShowWeekly(draft)
+  readonly property bool showSession: Core.displayShowSession(draft)
+
   readonly property var previewProvider: {
     for (var i = 0; i < sections.shown.length; i++) {
       var p = Core.findProvider(snapshot, sections.shown[i].id)
@@ -47,6 +50,11 @@ Item {
     }
     return null
   }
+
+  readonly property var previewReadings: root.previewProvider
+      ? Core.chipReadings(
+          root.previewProvider, root.metric, undefined, root.showWeekly, root.showSession)
+      : []
 
   readonly property int intervalSec: {
     if (draft && isFinite(Number(draft.refreshIntervalSeconds)))
@@ -141,7 +149,13 @@ Item {
       for (var i = 0; i < rows.length; i++)
         out = out.concat(rows[i].collectFocusTargets())
     } else if (root.tab === "general") {
-      out.push(metricGroup, intervalField.field, notificationsToggle)
+      out.push(
+        metricGroup,
+        showWeeklyRow.switchControl,
+        showSessionRow.switchControl,
+        intervalField.field,
+        notificationsToggle
+      )
     } else if (root.tab === "about") {
       out = out.concat(maintenanceView.collectFocusTargets())
     }
@@ -381,22 +395,54 @@ Item {
                 fillMode: Image.PreserveAspectFit
               }
 
-              Text {
+              ChipReadings {
+                visible: root.previewReadings.length > 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.previewProvider
-                    ? Core.chipPercentText(root.previewProvider, root.metric)
-                    : ""
-                color: root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.body
-                textFormat: Text.PlainText
+                readings: root.previewReadings
+                foreground: root.foreground
+                fontFamily: root.fontFamily
               }
             }
 
             Accessible.role: Accessible.StaticText
             Accessible.name: root.previewProvider
-                ? "Bar reads " + Core.chipAccessibleLabel(root.previewProvider, root.metric)
+                ? "Bar reads " + Core.chipAccessibleLabel(
+                    root.previewProvider, root.metric, undefined, root.showWeekly, root.showSession)
                 : ""
+          }
+        }
+
+        SettingsWindowToggleRow {
+          id: showWeeklyRow
+          width: parent.width
+          badgeText: "w"
+          label: "Weekly limit"
+          accessibleName: "Weekly limit on the bar"
+          toggleObjectName: "showWeeklyToggle"
+          checked: root.showWeekly
+          locked: root.locked
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+          onToggled: {
+            if (root.agentService)
+              root.agentService.setDisplayShowWeekly(!root.showWeekly)
+          }
+        }
+
+        SettingsWindowToggleRow {
+          id: showSessionRow
+          width: parent.width
+          badgeText: "5"
+          label: "5-hour limit"
+          accessibleName: "5-hour limit on the bar"
+          toggleObjectName: "showSessionToggle"
+          checked: root.showSession
+          locked: root.locked
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+          onToggled: {
+            if (root.agentService)
+              root.agentService.setDisplayShowSession(!root.showSession)
           }
         }
       }

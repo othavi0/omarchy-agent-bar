@@ -20,6 +20,8 @@ BarWidget {
       : Service.defaultSettings()
 
   readonly property string displayMetric: Core.displayMetric(resolvedSettings)
+  readonly property bool displayShowWeekly: Core.displayShowWeekly(resolvedSettings)
+  readonly property bool displayShowSession: Core.displayShowSession(resolvedSettings)
 
   readonly property var chipProviders: agentService
       ? agentService.visibleProviders
@@ -84,11 +86,12 @@ BarWidget {
         bar: root.bar
         providerId: String(modelData.id || "")
         displayName: modelData.name ? String(modelData.name) : Core.providerDisplayName(providerId)
-        numeralText: Core.chipNumeralText(modelData, root.displayMetric, root.nowMs)
+        numeralText: Core.chipNumeralText(modelData, root.displayMetric, root.nowMs, root.displayShowWeekly, root.displayShowSession)
+        readings: Core.chipReadings(modelData, root.displayMetric, root.nowMs, root.displayShowWeekly, root.displayShowSession)
         stateCue: Core.chipStateCue(modelData)
         cueLabel: Core.chipCueLabel(modelData)
         severityUrgent: Core.chipSeverityUrgent(modelData)
-        accessibleLabel: Core.chipAccessibleLabel(modelData, root.displayMetric, root.nowMs)
+        accessibleLabel: Core.chipAccessibleLabel(modelData, root.displayMetric, root.nowMs, root.displayShowWeekly, root.displayShowSession)
         iconSource: root.iconUrl(providerId)
         tinted: Core.iconTinted(providerId)
         iconScale: Core.iconOpticalScale(providerId)

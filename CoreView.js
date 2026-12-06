@@ -8,6 +8,18 @@ function displayMetric(settings) {
   return "remaining"
 }
 
+function displayShowWeekly(settings) {
+  if (settings && settings.display && typeof settings.display.showWeekly === "boolean")
+    return settings.display.showWeekly
+  return true
+}
+
+function displayShowSession(settings) {
+  if (settings && settings.display && typeof settings.display.showSession === "boolean")
+    return settings.display.showSession
+  return true
+}
+
 function findCatalogProvider(id) {
   var key = String(id || "")
   for (var i = 0; i < Kernel.PROVIDERS.length; i++) {
@@ -181,10 +193,64 @@ function stateQualifier(state) {
   return "unknown"
 }
 
-function chipNumeralText(provider, metric, nowMs) {
+function findLineById(lines, targetId) {
+  if (!lines)
+    return null
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i] && lines[i].id === targetId)
+      return lines[i]
+  }
+  return null
+}
+
+function chipReadings(provider, metric, nowMs, showWeekly, showSession) {
+  var wantWeekly = showWeekly === undefined ? true : !!showWeekly
+  var wantSession = showSession === undefined ? true : !!showSession
+  if (!wantWeekly && !wantSession)
+    return []
   if (provider && String(provider.state || "") === "loading")
-    return "···"
-  return chipPercentText(provider, metric, nowMs)
+    return [{ badge: "", text: "···", label: "" }]
+  if (!provider)
+    return [{ badge: "", text: "\u2014", label: "" }]
+
+  var lines = windowDisplayLines(provider, metric, nowMs)
+  if (!lines.length)
+    return [{ badge: "", text: "\u2014", label: "" }]
+
+  var isAntigravity = String(provider.id || "") === "antigravity"
+  var weeklyLine = findLineById(lines, isAntigravity ? "gemini-weekly" : "weekly")
+  var sessionLine = findLineById(lines, isAntigravity ? "gemini-5h" : "session")
+
+  var out = []
+  if (wantWeekly && weeklyLine)
+    out.push({ badge: "w", text: weeklyLine.percentText, label: "weekly" })
+  if (wantSession && sessionLine)
+    out.push({ badge: "5", text: sessionLine.percentText, label: "5-hour" })
+
+  if (out.length)
+    return out
+  if (isAntigravity)
+    return [{ badge: "", text: "\u2014", label: "" }]
+
+  var lead = windowLayout(provider, metric, nowMs).lead
+  return [{ badge: "", text: lead ? lead.percentText : "\u2014", label: "" }]
+}
+
+function chipNumeralText(provider, metric, nowMs, showWeekly, showSession) {
+  if (showWeekly === undefined && showSession === undefined) {
+    if (provider && String(provider.state || "") === "loading")
+      return "···"
+    return chipPercentText(provider, metric, nowMs)
+  }
+  var readings = chipReadings(provider, metric, nowMs, showWeekly, showSession)
+  var parts = []
+  for (var i = 0; i < readings.length; i++) {
+    var r = readings[i]
+    if (!r || !r.text)
+      continue
+    parts.push(r.badge ? (r.badge + " " + r.text) : r.text)
+  }
+  return parts.join(" ")
 }
 
 function chipDimmed(provider) {
@@ -193,15 +259,21 @@ function chipDimmed(provider) {
   return !presentsReading(provider.state)
 }
 
-function chipAccessibleLabel(provider, metric, nowMs) {
+function chipAccessibleLabel(provider, metric, nowMs, showWeekly, showSession) {
   if (!provider)
     return ""
   var name = provider.name ? String(provider.name) : providerDisplayName(provider.id)
   var parts = [name]
   var state = provider.state ? String(provider.state) : "unknown"
-  var pct = chipPercentText(provider, metric, nowMs)
-  if (pct !== "—" || presentsReading(state))
-    parts.push(pct)
+  var readings = chipReadings(provider, metric, nowMs, showWeekly, showSession)
+  for (var i = 0; i < readings.length; i++) {
+    var r = readings[i]
+    if (!r || !r.text || r.text === "···")
+      continue
+    if (r.text === "\u2014" && !presentsReading(state))
+      continue
+    parts.push(r.label && r.label.length ? (r.text + " " + r.label) : r.text)
+  }
   if (!presentsReading(state)) {
     var qualifier = stateQualifier(state)
     if (qualifier.length)

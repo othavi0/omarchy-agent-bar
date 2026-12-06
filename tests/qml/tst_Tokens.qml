@@ -30,8 +30,11 @@ TestCase {
       "SettingsView.qml",
       "MaintenanceView.qml",
       "components/ProviderChip.qml",
+      "components/ChipBadge.qml",
+      "components/ChipReadings.qml",
       "components/StateMessage.qml",
       "components/SettingsProviderRow.qml",
+      "components/SettingsWindowToggleRow.qml",
       "components/SettingsFooter.qml",
       "components/SectionHeader.qml",
       "components/ConfirmDialog.qml",
@@ -55,7 +58,7 @@ TestCase {
   function test_tokens_values() {
     var alphas = {
       TEXT_SECONDARY: 0.72, TEXT_TERTIARY: 0.55, TRACK: 0.12, DIMMED: 0.45,
-      LOCKED: 0.55, URGENT_RULE: 0.55,
+      LOCKED: 0.55, URGENT_RULE: 0.55, BADGE_FILL: 0.12, BADGE_BORDER: 0.35,
       PRIMARY_REST: 0.16, MIN_TEXT_CONTRAST: 4.5
     }
     for (var k in alphas)
