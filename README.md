@@ -29,10 +29,11 @@ omarchy bar move othavi0.agent-bar --section center
 
 ![Agent Bar chips and popup](docs/images/bar-popup.png)
 
-Each chip shows used or remaining percentage, whichever you pick in
-Settings. The popup lists each provider with its plan (`Ultra`, for
-example) and one line per window: its bar, percentage, and reset
-countdown. The footer has `Refresh` and `Settings` buttons.
+Each chip shows used or remaining percentages for the weekly (`w`) and
+5-hour (`5`) windows — both toggleable in Settings. The popup lists each
+provider with its plan (`Ultra`, for example) and one line per window: its
+bar, percentage, and reset countdown. The footer has `Refresh` and
+`Settings` buttons.
 
 ![Claude popup with session, weekly, and model windows](docs/images/popup-claude.png)
 ![Antigravity popup with Gemini and Claude/GPT windows](docs/images/popup-antigravity.png)
@@ -63,9 +64,9 @@ not install CLIs, touch credentials, or show money.
 ## Settings
 
 Right click any chip to enable, disable, and reorder providers, switch
-between used and remaining, set the refresh interval (60 seconds by
-default), and toggle notifications. The file is
-`~/.config/agent-bar/settings.json`.
+between used and remaining, toggle weekly and 5-hour limits on the bar,
+set the refresh interval (60 seconds by default), and toggle
+notifications. The file is `~/.config/agent-bar/settings.json`.
 
 ## Update
 
