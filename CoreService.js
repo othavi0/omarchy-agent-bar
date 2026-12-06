@@ -476,7 +476,7 @@ function defaultSettings() {
     providers: PROVIDERS.map(function (p) {
       return { id: p.id, enabled: p.defaultEnabled }
     }),
-    display: { metric: "remaining" },
+    display: { metric: "remaining", showWeekly: true, showSession: true },
     refreshIntervalSeconds: 60,
     notifications: { enabled: true }
   }

@@ -31,6 +31,12 @@
         "metric": {
           "type": "string",
           "enum": ["used", "remaining"]
+        },
+        "showWeekly": {
+          "type": "boolean"
+        },
+        "showSession": {
+          "type": "boolean"
         }
       }
     },

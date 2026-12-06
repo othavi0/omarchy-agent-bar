@@ -49,10 +49,18 @@ impl<'de> Deserialize<'de> for ProviderIdJson {
     }
 }
 
+fn default_show_window() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DisplaySettings {
     pub metric: DisplayMetric,
+    #[serde(default = "default_show_window")]
+    pub show_weekly: bool,
+    #[serde(default = "default_show_window")]
+    pub show_session: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,6 +158,8 @@ impl Settings {
                 .collect(),
             display: DisplaySettings {
                 metric: DisplayMetric::Remaining,
+                show_weekly: true,
+                show_session: true,
             },
             refresh_interval_seconds: 60,
             notifications: NotificationSettings { enabled: true },
@@ -523,5 +533,31 @@ mod tests {
         let not_object = br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"codex","enabled":true},{"id":"amp","enabled":true},{"id":"grok","enabled":true},{"id":"antigravity","enabled":false}],"display":{"metric":"remaining"},"refreshIntervalSeconds":60,"notifications":{"enabled":true},"updates":true}"#;
         let err = Settings::parse_strict(not_object).unwrap_err();
         assert!(err.message().contains("updates must be an object"));
+    }
+
+    #[test]
+    fn display_window_toggles_default_true_and_round_trip() {
+        let defaults = Settings::defaults();
+        assert!(defaults.display.show_weekly);
+        assert!(defaults.display.show_session);
+        let line = defaults.to_canonical_json_line().unwrap();
+        assert!(line.contains(r#""showWeekly":true"#), "{line}");
+        assert!(line.contains(r#""showSession":true"#), "{line}");
+
+        let legacy = br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"codex","enabled":true},{"id":"grok","enabled":false},{"id":"antigravity","enabled":false}],"display":{"metric":"remaining"},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#;
+        let parsed = Settings::parse_strict(legacy).unwrap();
+        assert!(parsed.display.show_weekly);
+        assert!(parsed.display.show_session);
+
+        let custom = br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"codex","enabled":true},{"id":"grok","enabled":false},{"id":"antigravity","enabled":false}],"display":{"metric":"used","showWeekly":false,"showSession":true},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#;
+        let parsed_custom = Settings::parse_strict(custom).unwrap();
+        assert!(!parsed_custom.display.show_weekly);
+        assert!(parsed_custom.display.show_session);
+
+        let bad_weekly = br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"codex","enabled":true},{"id":"grok","enabled":false},{"id":"antigravity","enabled":false}],"display":{"metric":"remaining","showWeekly":"yes"},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#;
+        assert!(Settings::parse_strict(bad_weekly).is_err());
+
+        let bad_session = br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"codex","enabled":true},{"id":"grok","enabled":false},{"id":"antigravity","enabled":false}],"display":{"metric":"remaining","showSession":1},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#;
+        assert!(Settings::parse_strict(bad_session).is_err());
     }
 }

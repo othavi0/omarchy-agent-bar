@@ -29,6 +29,12 @@ function settingsBeginLoad(generation) {
 function loadedDocument(doc) {
   var copy = JSON.parse(JSON.stringify(doc))
   delete copy.updates
+  if (copy.display && typeof copy.display === "object") {
+    if (copy.display.showWeekly === undefined)
+      copy.display.showWeekly = true
+    if (copy.display.showSession === undefined)
+      copy.display.showSession = true
+  }
   return copy
 }
 
@@ -245,6 +251,8 @@ var SETTINGS_TABS = [
 
 var FIELD_TABS = [
   { tab: "general", read: function (d) { return d.display ? d.display.metric : undefined } },
+  { tab: "general", read: function (d) { return d.display && typeof d.display.showWeekly === "boolean" ? d.display.showWeekly : true } },
+  { tab: "general", read: function (d) { return d.display && typeof d.display.showSession === "boolean" ? d.display.showSession : true } },
   { tab: "general", read: function (d) { return d.refreshIntervalSeconds } },
   { tab: "general", read: function (d) { return d.notifications ? d.notifications.enabled : undefined } }
 ]
@@ -295,8 +303,24 @@ function settingsChanges(snapshot, draft) {
 function setDisplayMetric(draft, metric) {
   var next = cloneDraft(draft)
   if (!next.display)
-    next.display = { metric: "remaining" }
+    next.display = { metric: "remaining", showWeekly: true, showSession: true }
   next.display.metric = metric === "used" ? "used" : "remaining"
+  return next
+}
+
+function setDisplayShowWeekly(draft, showWeekly) {
+  var next = cloneDraft(draft)
+  if (!next.display)
+    next.display = { metric: "remaining", showWeekly: true, showSession: true }
+  next.display.showWeekly = !!showWeekly
+  return next
+}
+
+function setDisplayShowSession(draft, showSession) {
+  var next = cloneDraft(draft)
+  if (!next.display)
+    next.display = { metric: "remaining", showWeekly: true, showSession: true }
+  next.display.showSession = !!showSession
   return next
 }
 
@@ -324,6 +348,10 @@ function validateSettingsDraft(draft) {
     return { ok: false, reason: "schemaVersion" }
   if (!draft.display || (draft.display.metric !== "used" && draft.display.metric !== "remaining"))
     return { ok: false, reason: "display.metric" }
+  if (draft.display.showWeekly !== undefined && typeof draft.display.showWeekly !== "boolean")
+    return { ok: false, reason: "display.showWeekly" }
+  if (draft.display.showSession !== undefined && typeof draft.display.showSession !== "boolean")
+    return { ok: false, reason: "display.showSession" }
   var interval = Number(draft.refreshIntervalSeconds)
   if (!isFinite(interval) || interval !== Math.floor(interval) || interval < 30 || interval > 3600)
     return { ok: false, reason: "refreshIntervalSeconds" }
