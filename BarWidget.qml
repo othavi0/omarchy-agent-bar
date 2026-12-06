@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Ui
 import qs.Commons
+import qs.Commons as Commons
 import "CoreView.js" as Core
 import "CoreService.js" as Service
 import "components"
@@ -25,7 +26,9 @@ BarWidget {
       ? agentService.visibleProviders
       : Core.visibleProviders(null, resolvedSettings)
 
-  readonly property color chipForeground: bar ? bar.foreground : Color.foreground
+  readonly property color chipForeground: bar && bar.barForeground !== undefined
+      ? bar.barForeground
+      : (bar && bar.foreground !== undefined ? bar.foreground : Commons.Color.foreground)
   readonly property string chipFontFamily: bar ? bar.fontFamily : "monospace"
 
   readonly property double nowMs: agentService ? agentService.nowMs : Date.now()

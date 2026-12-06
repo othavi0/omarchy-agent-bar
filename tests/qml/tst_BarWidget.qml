@@ -352,6 +352,19 @@ TestCase {
     verify(widget.indexOf("chipCueLabel") >= 0)
   }
 
+  function test_bar_widget_uses_bar_foreground_for_contrast() {
+    var widget = sourceAt(widgetUrl)
+    var lineStart = widget.indexOf("readonly property color chipForeground:")
+    verify(lineStart >= 0, "BarWidget declares chipForeground")
+    var lineEnd = widget.indexOf("readonly property string chipFontFamily:", lineStart)
+    verify(lineEnd > lineStart)
+    var decl = widget.slice(lineStart, lineEnd)
+    verify(decl.indexOf("bar.barForeground") >= 0,
+           "chipForeground must follow bar.barForeground so chips stay legible on dark/glassy bars: " + decl)
+    verify(widget.indexOf("foreground: root.chipForeground") >= 0,
+           "ProviderChip must bind foreground to root.chipForeground")
+  }
+
   function test_chip_accessible_label_humanized() {
     var ready = { name: "Claude", state: "ready",
                   windows: [{ usedPercent: 4, remainingPercent: 96 }] }
