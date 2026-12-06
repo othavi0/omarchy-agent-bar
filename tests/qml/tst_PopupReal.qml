@@ -798,11 +798,13 @@ TestCase {
     tryVerify(function () { return fc.liveTargets().indexOf(one(popup, "metricGroup")) >= 0 }, 1000,
               "the General body joins the focus order")
     var general = fc.liveTargets().slice(tabs.length)
-    compare(general.length, 4)
+    compare(general.length, 6)
     compare(general[0], one(popup, "metricGroup"))
-    compare(general[1], one(popup, "intervalField").field)
-    compare(general[2], one(popup, "notificationsToggle"))
-    compare(String(general[3].Accessible.name), "Restore defaults")
+    compare(general[1], one(popup, "showWeeklyToggle"))
+    compare(general[2], one(popup, "showSessionToggle"))
+    compare(general[3], one(popup, "intervalField").field)
+    compare(general[4], one(popup, "notificationsToggle"))
+    compare(String(general[5].Accessible.name), "Restore defaults")
     compare(byName(popup, "reminderField").length, 0)
 
     popup.settingsTab = "about"
@@ -924,6 +926,36 @@ TestCase {
     verify(fc.focusItem(group))
     pressAndExpectTabWalk(fc.liveTargets().length + 1, Qt.Key_Tab)
     pressAndExpectTabWalk(3, Qt.Key_Backtab)
+  }
+
+  function test_settings_window_toggles_update_draft_and_preview() {
+    openSettingsView(F.normal())
+    popup.settingsTab = "general"
+    var weekly = one(popup, "showWeeklyToggle")
+    var session = one(popup, "showSessionToggle")
+    tryVerify(function () { return visibleIn(weekly, popup) && visibleIn(session, popup) }, 1000)
+    compare(weekly.checked, true)
+    compare(session.checked, true)
+
+    var texts = visibleTexts(popup)
+    verify(texts.indexOf("37%") >= 0 && texts.indexOf("76%") >= 0,
+           "preview shows both weekly and 5-hour percentages: " + JSON.stringify(texts))
+
+    weekly.toggled()
+    settle()
+    compare(service.settingsDraft.display.showWeekly, false)
+    compare(weekly.checked, false)
+    texts = visibleTexts(popup)
+    verify(texts.indexOf("37%") < 0 && texts.indexOf("76%") >= 0,
+           "toggling weekly off leaves 5-hour in the preview: " + JSON.stringify(texts))
+
+    session.toggled()
+    settle()
+    compare(service.settingsDraft.display.showSession, false)
+    compare(session.checked, false)
+    texts = visibleTexts(popup)
+    verify(texts.indexOf("37%") < 0 && texts.indexOf("76%") < 0,
+           "toggling both off leaves icon-only preview: " + JSON.stringify(texts))
   }
 
   function test_escape_closes_from_a_number_field() {

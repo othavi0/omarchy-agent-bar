@@ -6,6 +6,8 @@ var TRACK = 0.12
 var DIMMED = 0.45
 var LOCKED = 0.55
 var URGENT_RULE = 0.55
+var BADGE_FILL = 0.12
+var BADGE_BORDER = 0.35
 
 var GLYPH_ALERT = "\u{F0026}"
 var GLYPH_SETTINGS = "\u{F0493}"

@@ -12,7 +12,9 @@
     { "id": "antigravity", "enabled": false }
   ],
   "display": {
-    "metric": "remaining"
+    "metric": "remaining",
+    "showWeekly": true,
+    "showSession": true
   },
   "refreshIntervalSeconds": 60,
   "notifications": {
@@ -33,7 +35,9 @@ still reads (`SET-028`); the block is ignored and never written back.
 - `SET-002`: Every supported provider, including `antigravity`, appears
   exactly once regardless of its `enabled` value.
 - `SET-003`: Array order is provider display order.
-- `SET-004`: `display.metric` is `used` or `remaining`.
+- `SET-004`: `display.metric` is `used` or `remaining`; `display.showWeekly`
+  and `display.showSession` are booleans (each defaults to `true` when
+  omitted by an earlier settings document).
 - `SET-005`: `refreshIntervalSeconds` is an integer in `30..=3600`.
 - `SET-006`: Unknown keys, duplicate providers, unknown providers, and invalid
   values are rejected. `apply` also rejects a document missing a provider from

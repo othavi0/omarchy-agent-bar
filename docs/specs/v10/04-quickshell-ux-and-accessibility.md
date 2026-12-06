@@ -11,8 +11,12 @@ verified Quattro-native glyphs or explicit English text labels.
 
 - `UX-001`: Render one compact chip per enabled provider in settings order.
 - `UX-002`: A chip contains the provider icon and the configured used or
-  remaining percentage of the elected lead window (per `UX-020D`), so the
-  chip and the popup always name the same number.
+  remaining percentages for the enabled bar windows — weekly (badged `w`)
+  and 5-hour (badged `5`), both on by default and independently toggleable
+  under Settings General. Antigravity renders only its Gemini weekly and
+  5-hour windows on the chip; non-Antigravity providers without a matching
+  weekly or 5-hour window fall back to the elected lead window (`UX-020D`),
+  and disabling both toggles shows the icon alone.
 - `UX-003`: Do not render `AB`, `Agent Bar`, or a generic leading product icon.
 - `UX-004` (superseded 2026-10-21 by `UX-078`, amended 2026-10-31): Left
   click opens the popup with the clicked provider's group selected.
@@ -218,8 +222,9 @@ edge instead of a full-width separator:
 - `Providers`: the providers on the bar under `On the bar`, the rest under
   `Hidden`, each with its enable switch and, on the bar section, order
   controls;
-- `General`: the used/remaining selector with a preview of the chip number,
-  a native numeric refresh interval control, and the notification toggle;
+- `General`: the used/remaining selector with a preview of the bar chip,
+  independent `Weekly limit` and `5-hour limit` toggles, a native numeric
+  refresh interval control, and the notification toggle;
 - `About`: the installed version with the update controls and the danger
   zone. There is no automatic-updates toggle.
 

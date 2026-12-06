@@ -53,7 +53,9 @@ exists.
     { "id": "antigravity", "enabled": false }
   ],
   "display": {
-    "metric": "remaining"
+    "metric": "remaining",
+    "showWeekly": true,
+    "showSession": true
   },
   "refreshIntervalSeconds": 60,
   "notifications": {
@@ -165,8 +167,9 @@ always safe; the next `update status` then prints `none`.
   (`3p-weekly`, `3p-5h`), and Gemini 4 Argon (`gemini-argon-wtu-weekly`)
   buckets by id, and reads no credential files. The three families have
   separate quotas. Argon has only a weekly window, which `agy` reports on
-  paid Pro plans; the lower of the Gemini and Claude/GPT session windows
-  leads the chip. A full bucket shows no reset, because its window
+  paid Pro plans; the bar chip displays only the Gemini weekly and 5-hour
+  windows while all three families remain visible in the popup and drive
+  critical severity. A full bucket shows no reset, because its window
   only starts on first use. It requires `agy` 1.1.11 or newer; older builds send
   `/usage` to the model as a prompt instead of printing usage data. Before
   every `agy` run the helper sends one unauthenticated `GET` to

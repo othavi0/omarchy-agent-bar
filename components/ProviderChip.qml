@@ -14,6 +14,7 @@ WidgetButton {
   property string providerId: ""
   property string displayName: ""
   property string numeralText: "—"
+  property var readings: null
   property string stateCue: ""
   property url iconSource: ""
   property bool tinted: false
@@ -24,6 +25,9 @@ WidgetButton {
   property string accessibleLabel: ""
 
   readonly property color numeralColor: root.severityUrgent ? Color.urgent : root.foreground
+  readonly property var resolvedReadings: root.readings !== null
+      ? root.readings
+      : [{ badge: "", text: root.numeralText, label: "" }]
 
   readonly property int paintedIconSize: Math.round(Style.bar.iconCanvas * iconScale)
 
@@ -83,15 +87,12 @@ WidgetButton {
       }
     }
 
-    Text {
-      visible: !root.vertical
-      text: root.numeralText
-      color: root.numeralColor
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.body
+    ChipReadings {
+      visible: !root.vertical && root.resolvedReadings.length > 0
+      readings: root.resolvedReadings
+      foreground: root.numeralColor
+      fontFamily: root.fontFamily
       anchors.verticalCenter: parent.verticalCenter
-      renderType: Text.NativeRendering
-      textFormat: Text.PlainText
       Accessible.name: root.accessibleLabel
       Accessible.role: Accessible.StaticText
     }

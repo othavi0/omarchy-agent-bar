@@ -237,6 +237,18 @@ Item {
     })
   }
 
+  function setDisplayShowWeekly(showWeekly) {
+    mutateSettingsDraft(function (d) {
+      return Settings.setDisplayShowWeekly(d, showWeekly)
+    })
+  }
+
+  function setDisplayShowSession(showSession) {
+    mutateSettingsDraft(function (d) {
+      return Settings.setDisplayShowSession(d, showSession)
+    })
+  }
+
   function setRefreshInterval(seconds) {
     mutateSettingsDraft(function (d) {
       return Settings.setRefreshInterval(d, seconds)

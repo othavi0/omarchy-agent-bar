@@ -410,6 +410,155 @@ TestCase {
     compare(Core.chipNumeralText(null, "remaining"), "—")
   }
 
+  function test_display_window_toggle_helpers() {
+    compare(Core.displayShowWeekly(null), true)
+    compare(Core.displayShowSession(null), true)
+    compare(Core.displayShowWeekly({ display: { metric: "remaining" } }), true)
+    compare(Core.displayShowSession({ display: { metric: "remaining" } }), true)
+    compare(Core.displayShowWeekly({ display: { metric: "remaining", showWeekly: false } }), false)
+    compare(Core.displayShowSession({ display: { metric: "remaining", showSession: false } }), false)
+    compare(Core.displayShowWeekly({ display: { metric: "remaining", showWeekly: true } }), true)
+    compare(Core.displayShowSession({ display: { metric: "remaining", showSession: true } }), true)
+  }
+
+  function test_chip_readings_weekly_and_session_toggles() {
+    var claude = {
+      id: "claude",
+      name: "Claude",
+      state: "ready",
+      windows: [
+        { id: "session", label: "5-hour", usedPercent: 47, remainingPercent: 53 },
+        { id: "weekly", label: "Weekly", usedPercent: 13, remainingPercent: 87 },
+        { id: "weekly-model:fable", label: "Fable", usedPercent: 15, remainingPercent: 85 }
+      ]
+    }
+    var bothRem = Core.chipReadings(claude, "remaining", undefined, true, true)
+    compare(bothRem.length, 2)
+    compare(bothRem[0].badge, "w")
+    compare(bothRem[0].text, "87%")
+    compare(bothRem[1].badge, "5")
+    compare(bothRem[1].text, "53%")
+
+    var bothUsed = Core.chipReadings(claude, "used", undefined, true, true)
+    compare(bothUsed.length, 2)
+    compare(bothUsed[0].badge, "w")
+    compare(bothUsed[0].text, "13%")
+    compare(bothUsed[1].badge, "5")
+    compare(bothUsed[1].text, "47%")
+
+    var onlySession = Core.chipReadings(claude, "remaining", undefined, false, true)
+    compare(onlySession.length, 1)
+    compare(onlySession[0].badge, "5")
+    compare(onlySession[0].text, "53%")
+
+    var onlyWeekly = Core.chipReadings(claude, "remaining", undefined, true, false)
+    compare(onlyWeekly.length, 1)
+    compare(onlyWeekly[0].badge, "w")
+    compare(onlyWeekly[0].text, "87%")
+
+    var none = Core.chipReadings(claude, "remaining", undefined, false, false)
+    compare(none.length, 0)
+
+    compare(Core.chipAccessibleLabel(claude, "remaining", undefined, true, true),
+            "Claude · 87% weekly · 53% 5-hour")
+    compare(Core.chipAccessibleLabel(claude, "remaining", undefined, false, true),
+            "Claude · 53% 5-hour")
+    compare(Core.chipAccessibleLabel(claude, "remaining", undefined, true, false),
+            "Claude · 87% weekly")
+    compare(Core.chipAccessibleLabel(claude, "remaining", undefined, false, false),
+            "Claude")
+  }
+
+  function test_chip_readings_antigravity_only_shows_gemini() {
+    var agy = {
+      id: "antigravity",
+      name: "Antigravity",
+      state: "ready",
+      windows: [
+        { id: "gemini-weekly", label: "Gemini · 7d", usedPercent: 8, remainingPercent: 92 },
+        { id: "gemini-5h", label: "Gemini · 5h", usedPercent: 18, remainingPercent: 82 },
+        { id: "3p-weekly", label: "Claude/GPT · 7d", usedPercent: 60, remainingPercent: 40 },
+        { id: "3p-5h", label: "Claude/GPT · 5h", usedPercent: 75, remainingPercent: 25 },
+        { id: "gemini-argon-wtu-weekly", label: "Argon · 7d", usedPercent: 100, remainingPercent: 0 }
+      ]
+    }
+    var both = Core.chipReadings(agy, "remaining", undefined, true, true)
+    compare(both.length, 2)
+    compare(both[0].badge, "w")
+    compare(both[0].text, "92%")
+    compare(both[1].badge, "5")
+    compare(both[1].text, "82%")
+
+    var only5h = Core.chipReadings(agy, "remaining", undefined, false, true)
+    compare(only5h.length, 1)
+    compare(only5h[0].badge, "5")
+    compare(only5h[0].text, "82%")
+
+    var onlyWk = Core.chipReadings(agy, "remaining", undefined, true, false)
+    compare(onlyWk.length, 1)
+    compare(onlyWk[0].badge, "w")
+    compare(onlyWk[0].text, "92%")
+
+    // Argon exhaustion still drives severity even though the chip displays Gemini.
+    compare(Core.chipSeverityUrgent(agy), true)
+    compare(Core.chipStateCue(agy), Tokens.GLYPH_ALERT)
+
+    // Without Gemini buckets, Antigravity never leaks Claude/GPT or Argon into the bar chip.
+    var agyNoGemini = {
+      id: "antigravity",
+      name: "Antigravity",
+      state: "ready",
+      windows: [
+        { id: "3p-weekly", label: "Claude/GPT · 7d", usedPercent: 60, remainingPercent: 40 },
+        { id: "3p-5h", label: "Claude/GPT · 5h", usedPercent: 75, remainingPercent: 25 }
+      ]
+    }
+    var noGem = Core.chipReadings(agyNoGemini, "remaining", undefined, true, true)
+    compare(noGem.length, 1)
+    compare(noGem[0].badge, "")
+    compare(noGem[0].text, "\u2014")
+  }
+
+  function test_chip_readings_single_window_and_loading_fallbacks() {
+    var grokMonthly = {
+      id: "grok",
+      name: "Grok",
+      state: "ready",
+      windows: [{ id: "monthly", label: "Monthly", usedPercent: 30, remainingPercent: 70 }]
+    }
+    var monthly = Core.chipReadings(grokMonthly, "remaining", undefined, true, true)
+    compare(monthly.length, 1)
+    compare(monthly[0].badge, "")
+    compare(monthly[0].text, "70%")
+
+    var ultra = {
+      id: "claude",
+      name: "Claude",
+      state: "ready",
+      windows: [
+        { id: "weekly", label: "Weekly", usedPercent: 29, remainingPercent: 71 },
+        { id: "weekly-model:fable", label: "Fable", usedPercent: 0, remainingPercent: 100 }
+      ]
+    }
+    var ultraBoth = Core.chipReadings(ultra, "remaining", undefined, true, true)
+    compare(ultraBoth.length, 1)
+    compare(ultraBoth[0].badge, "w")
+    compare(ultraBoth[0].text, "71%")
+
+    var ultraFallback = Core.chipReadings(ultra, "remaining", undefined, false, true)
+    compare(ultraFallback.length, 1)
+    compare(ultraFallback[0].badge, "")
+    compare(ultraFallback[0].text, "71%")
+
+    var loading = Core.chipReadings({ id: "claude", state: "loading", windows: [] }, "remaining", undefined, true, true)
+    compare(loading.length, 1)
+    compare(loading[0].badge, "")
+    compare(loading[0].text, "···")
+
+    var loadingHidden = Core.chipReadings({ id: "claude", state: "loading", windows: [] }, "remaining", undefined, false, false)
+    compare(loadingHidden.length, 0)
+  }
+
   function test_icon_optical_scale_covers_catalog() {
     var ids = Object.keys(Kernel.CLOSED_PROVIDERS)
     verify(ids.length >= 4)

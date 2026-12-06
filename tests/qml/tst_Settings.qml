@@ -147,10 +147,24 @@ TestCase {
 
   function test_display_metric_and_interval_bounds() {
     var d = Service.defaultSettings()
+    compare(d.display.showWeekly, true)
+    compare(d.display.showSession, true)
     d = Core.setDisplayMetric(d, "used")
     compare(d.display.metric, "used")
     d = Core.setDisplayMetric(d, "remaining")
     compare(d.display.metric, "remaining")
+    d = Core.setDisplayShowWeekly(d, false)
+    compare(d.display.showWeekly, false)
+    d = Core.setDisplayShowSession(d, false)
+    compare(d.display.showSession, false)
+    compare(Core.validateSettingsDraft(d).ok, true)
+
+    var badWeekly = Core.cloneDraft(d)
+    badWeekly.display.showWeekly = "yes"
+    compare(Core.validateSettingsDraft(badWeekly).ok, false)
+    var badSession = Core.cloneDraft(d)
+    badSession.display.showSession = 1
+    compare(Core.validateSettingsDraft(badSession).ok, false)
 
     d = Core.setRefreshInterval(d, 30)
     compare(d.refreshIntervalSeconds, 30)
@@ -161,6 +175,17 @@ TestCase {
     compare(Core.validateSettingsDraft(bad).ok, false)
     bad = Core.setRefreshInterval(d, 9999)
     compare(Core.validateSettingsDraft(bad).ok, false)
+  }
+
+  function test_display_window_toggles_count_as_general_changes() {
+    var snap = Service.defaultSettings()
+    var d = Core.setDisplayShowWeekly(snap, false)
+    compare(Core.settingsChanges(snap, d).tabs.general, 1)
+    d = Core.setDisplayShowSession(d, false)
+    compare(Core.settingsChanges(snap, d).tabs.general, 2)
+    d = Core.setDisplayShowWeekly(d, true)
+    d = Core.setDisplayShowSession(d, true)
+    compare(Core.settingsChanges(snap, d).count, 0)
   }
 
   function test_notifications_carry_no_reminder() {
@@ -302,6 +327,12 @@ TestCase {
     verify(!View.containsMoneyCopy(src))
     verify(src.indexOf("Text.RichText") < 0)
     verify(src.indexOf("Bar shows") >= 0)
+    verify(src.indexOf("SettingsWindowToggleRow") >= 0)
+    verify(src.indexOf("showWeeklyToggle") >= 0)
+    verify(src.indexOf("showSessionToggle") >= 0)
+    verify(src.indexOf("Weekly limit") >= 0)
+    verify(src.indexOf("5-hour limit") >= 0)
+    verify(src.indexOf("ChipReadings") >= 0)
     verify(src.indexOf("Chip number") < 0)
     verify(src.indexOf("Refresh every") >= 0)
     verify(src.indexOf("Refresh interval (seconds)") < 0)
