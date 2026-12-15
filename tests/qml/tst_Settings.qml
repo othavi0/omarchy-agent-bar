@@ -272,12 +272,12 @@ RepoTestCase {
     verify(src.indexOf("root.agentService.restartShell()") >= 0)
     verify(src.indexOf("function collectFocusTargets()") >= 0)
     verify(src.indexOf("if (root.loadFailed)\n      out.push(restartShellButton)") >= 0)
-    var header = read("components/SettingsHeader.qml")
-    verify(header.indexOf("out.push(tabRepeater.itemAt(i))") >= 0,
+    var header = read("components/SettingsFooter.qml")
+    verify(read("Popup.qml").indexOf("list.push(navigationRows.itemAt(i))") >= 0,
            "keyboard users reach every Settings tab through the focus order")
     verify(header.indexOf("Keys.onReturnPressed") < 0,
            "the tab strip relies on the host Button key mapping")
-    verify(src.indexOf("tabRepeater") < 0, "the tabs moved to SettingsHeader")
+    verify(src.indexOf("tabRepeater") < 0, "the sidebar belongs to the popup")
     verify(src.indexOf("Keys.onReturnPressed") < 0,
            "Settings must rely on the host Button key mapping")
     verify(src.indexOf("credential") < 0 || src.toLowerCase().indexOf("no credential") >= 0)
@@ -285,7 +285,7 @@ RepoTestCase {
     verify(src.indexOf("apiKey") < 0)
     verify(!ViewHarness.containsMoneyCopy(src))
     verify(src.indexOf("Text.RichText") < 0)
-    verify(src.indexOf("Bar shows") >= 0)
+    verify(src.indexOf("Quota display") >= 0)
     verify(src.indexOf("Chip number") < 0)
     verify(src.indexOf("Refresh every") >= 0)
     verify(src.indexOf("Refresh interval (seconds)") < 0)
@@ -300,12 +300,12 @@ RepoTestCase {
 
   function test_settings_view_is_tabbed_with_line_headers() {
     var src = read("SettingsView.qml")
-    var header = read("components/SettingsHeader.qml")
-    verify(header.indexOf("model: Settings.SETTINGS_TABS") >= 0)
-    verify(header.indexOf("Accessible.role: Accessible.PageTab") >= 0)
+    var header = read("components/SettingsFooter.qml")
+    verify(read("Popup.qml").indexOf("Settings.SETTINGS_TABS") >= 0)
+    verify(read("Popup.qml").indexOf("Accessible.role: Accessible.PageTab") >= 0)
     verify(header.indexOf('Accessible.name: "Back to usage"') >= 0)
     verify(header.indexOf("Tokens.GLYPH_BACK") >= 0)
-    verify(src.indexOf('text: "Settings"') < 0, "the title moved to SettingsHeader")
+    verify(src.indexOf('text: "Settings"') < 0, "no Settings title")
     verify(src.indexOf("SectionHeader") >= 0)
     verify(src.indexOf('"On the bar"') >= 0)
     verify(src.indexOf('"Hidden"') >= 0)
@@ -343,7 +343,7 @@ RepoTestCase {
 
   function test_popup_pins_the_settings_footer_outside_the_scroll() {
     var src = read("Popup.qml")
-    var flick = src.indexOf("Flickable {")
+    var flick = src.lastIndexOf("Flickable {", src.indexOf("id: contentFlick"))
     verify(flick > 0)
     var flickEnd = closingBraceIndex(src, flick)
     var footer = src.indexOf("SettingsFooter {")
@@ -357,8 +357,8 @@ RepoTestCase {
     verify(src.indexOf("list = list.concat(settingsFooter.collectFocusTargets())") >= 0)
     verify(src.indexOf("Binding on tab { value: root.settingsTab }") >= 0,
            "a plain tab binding would die on the first tab click")
-    verify(src.indexOf("tab: root.settingsTab") >= 0, "the header tab strip follows the popup tab")
-    verify(src.indexOf("onTabSelected: function (id) { root.settingsTab = id }") >= 0)
+    verify(src.indexOf("root.inSettings ? root.settingsTab : root.activeProviderId") >= 0)
+    verify(src.indexOf("root.settingsTab = entry.id") >= 0)
   }
 
   function test_settings_row_has_icon_name_chevrons() {

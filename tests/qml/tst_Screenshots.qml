@@ -196,13 +196,13 @@ RepoTestCase {
   function test_capture(data) {
     stage(scene(data.name))
     tryVerify(function () {
-      var o = popup.overview
-      if (popup.view !== "usage" || !o)
+      if (popup.view !== "usage")
         return true
       return ViewHarness.findAll(popup, function (item) {
-        return item.objectName === "providerRow" && item.row
-      }).length === o.rows.length
-    }, 3000, "every provider group is laid out before " + data.name + " is grabbed")
+        return item.objectName === "providerRow" && item.visible
+            && item.row && item.row.id === popup.activeProviderId
+      }).length === (popup.activeProvider ? 1 : 0)
+    }, 3000, "the selected usage view is laid out before " + data.name + " is grabbed")
     waitForRendering(popup)
     capture(data.name)
   }

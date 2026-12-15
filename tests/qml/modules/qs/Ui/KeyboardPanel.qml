@@ -14,6 +14,8 @@ Item {
   property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(280)
   property int contentHeight: Style.space(200)
+  property int availableCardWidth: 0
+  property int availableCardHeight: 0
   property int borderWidth: Math.max(1, Style.space(2))
   property bool open: false
   property int gap: Style.gapsOut
@@ -22,6 +24,14 @@ Item {
   readonly property real verticalContentInset: padding * 2 + borderWidth * 2
 
   default property alias contentItem: contentHolder.children
+
+  function fittedContentWidth(desired) {
+    return availableCardWidth > 0 ? Math.min(availableCardWidth, desired) : desired
+  }
+
+  function cappedContentHeight(desired) {
+    return availableCardHeight > 0 ? Math.min(availableCardHeight, desired) : desired
+  }
 
   function close() {
     open = false

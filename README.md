@@ -27,15 +27,12 @@ omarchy bar move othavi0.agent-bar --section center
 
 ## What you see
 
-![Agent Bar chips and popup](docs/images/bar-popup.png)
-
 Each chip shows used or remaining percentage, whichever you pick in
-Settings. The popup lists each provider with its plan (`Ultra`, for
-example) and one line per window: its bar, percentage, and reset
-countdown. The footer has `Refresh` and `Settings` buttons.
+Settings. Select a provider in the sidebar to see its plan, usage bars,
+percentages and reset countdowns. Use the up and down arrows to switch
+providers while the sidebar has keyboard focus. The footer has `Refresh` and `Settings` buttons.
 
 ![Claude popup with session, weekly, and model windows](docs/images/popup-claude.png)
-![Antigravity popup with Gemini and Claude/GPT windows](docs/images/popup-antigravity.png)
 
 | Chip state | Meaning |
 | --- | --- |
@@ -47,7 +44,7 @@ If a refresh fails, the chip keeps the last good reading and the popup
 shows when it was taken. When a provider needs login or setup, the popup
 offers the matching action.
 
-When Claude has a banked usage reset available, its popup group notes how
+When Claude has a banked usage reset available, the panel shows how
 many are left and offers a `Use reset` action; confirming claims it and
 refreshes the provider.
 

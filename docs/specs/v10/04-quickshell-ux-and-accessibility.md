@@ -38,6 +38,10 @@ verified Quattro-native glyphs or explicit English text labels.
 
 ## Popup layout
 
+The [provider sidebar amendment](amendments/2026-12-14-provider-sidebar-design.md)
+describes the current provider detail view. The Overview below records the
+previous layout.
+
 Amended 2026-10-21, 2026-10-31, and 2026-11-01: the rail and the
 single-provider pane are replaced by one group per enabled provider, and a
 footer. Every group shows every window; nothing folds. The popup starts

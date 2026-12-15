@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "../CoreMaintenance.js" as Maintenance
 
@@ -8,7 +9,7 @@ Rectangle {
   id: root
 
   property string version: ""
-  property color foreground: Color.foreground
+  property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
   property int innerRadius: 0
 

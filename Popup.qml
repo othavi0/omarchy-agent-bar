@@ -20,7 +20,7 @@ KeyboardPanel {
   property var owner: null
   property var agentService: null
 
-  property int maxContentWidth: Style.space(520)
+  property int maxContentWidth: Style.space(640)
   property int maxContentHeight: Style.space(560)
   property int contentLineHeight: Style.font.body + Style.space(8)
 
@@ -35,6 +35,8 @@ KeyboardPanel {
   property string settingsTab: "providers"
 
   readonly property string view: Service.popupView(agentService ? agentService.popupOwner : null)
+  readonly property string requestedProviderId: isOpen && agentService.popupOwner
+      ? String(agentService.popupOwner.providerId || "") : ""
 
   readonly property bool isOpen: Service.popupOpenForOwner(
     agentService ? agentService.popupOwner : null,
@@ -47,6 +49,11 @@ KeyboardPanel {
   property alias nowTickRunning: nowTimer.running
 
   readonly property var resetUi: agentService ? agentService.resetUi : null
+  readonly property var activeDialog: !isOpen ? null
+      : resetConfirmDialog.visible ? resetConfirmDialog
+      : resetChoiceDialog.visible ? resetChoiceDialog
+      : view === "settings" && contentLoader.item ? contentLoader.item.activeDialog : null
+  property var focusBeforeDialog: null
 
   readonly property var overview: Core.overviewModel(
     agentService ? agentService.snapshot : null,
@@ -60,6 +67,29 @@ KeyboardPanel {
       timeFormat: timeFormat
     }
   )
+  readonly property var activeProvider: overview.rows.find(function (row) {
+    return row.id === root.requestedProviderId
+  }) || overview.rows[0] || null
+  readonly property string activeProviderId: activeProvider ? activeProvider.id : ""
+  readonly property bool providerDetail: root.view === "usage" && !!root.activeProvider
+  readonly property bool inSettings: view === "settings"
+  readonly property bool hasRail: providerDetail || inSettings
+  readonly property var navigationItems: inSettings ? Settings.SETTINGS_TABS : overview.rows
+  readonly property var pendingTabs: inSettings && agentService
+      ? Settings.settingsChanges(agentService.settingsState ? agentService.settingsState.snapshot : null,
+          agentService.settingsDraft).tabs : null
+  onSettingsTabChanged: if (contentFlick) contentFlick.contentY = 0
+  readonly property bool showProviderNames: popupBody.width >= Style.space(440)
+  readonly property int detailGap: Style.space(10)
+  readonly property int navigationSpacing: Style.space(4)
+  readonly property int navigationButtonHeight: Style.space(36)
+  readonly property int navigationHeight: navigationItems.length * navigationButtonHeight
+      + Math.max(0, navigationItems.length - 1) * navigationSpacing
+  readonly property string shownStatus: providerDetail
+      ? Core.footerUpdatedText([Core.findProvider(agentService.snapshot, activeProvider.id)
+          || Core.placeholderProvider(activeProvider.id)], nowMs, agentService.refreshing)
+        || "No live readings"
+      : overview.statusText
 
   // Groups that change kind or gain, lose, enable or disable an action
   // change the focus targets; rebuilding on this signature keeps the order
@@ -78,20 +108,22 @@ KeyboardPanel {
   // corners follow the card radius minus the border width.
   readonly property int innerRadius: Math.max(0, Style.cornerRadius - verticalContentInset / 2)
 
-  readonly property int measuredBodyHeight: header.implicitHeight
-      + contentFlick.contentHeight
-      + footerArea.implicitHeight
+  readonly property int measuredBodyHeight: header.implicitHeight + footerArea.implicitHeight
+      + (hasRail
+          ? Math.max(contentFlick.contentHeight, navigationHeight + detailGap * 2) + detailGap * 2
+          : contentFlick.contentHeight)
 
   open: isOpen
   padding: 0
-  contentWidth: maxContentWidth
+  contentWidth: fittedContentWidth(hasRail
+      ? maxContentWidth : Math.min(maxContentWidth, Style.space(520)))
   // verticalContentInset (padding + borders), not padding alone: KeyboardPanel
   // subtracts the border from the inner area, so sizing without it left the
   // border as phantom overflow and enabled a few-pixel scroll.
-  contentHeight: Scroll.fittedPopupContentHeight(
+  contentHeight: cappedContentHeight(Scroll.fittedPopupContentHeight(
     measuredBodyHeight + verticalContentInset,
     maxContentHeight
-  )
+  ))
   focusTarget: keyCatcher
 
   function close() {
@@ -111,8 +143,14 @@ KeyboardPanel {
   function backToUsage() {
     if (!agentService)
       return
-    agentService.requestPopup(owner, agentService.selectedProviderId || null, "usage")
+    agentService.requestPopup(owner, activeProviderId || null, "usage")
     contentFlick.contentY = 0
+  }
+
+  function chooseProvider(id) {
+    if (!agentService || !id || id === activeProviderId)
+      return
+    agentService.requestPopup(owner, id, "usage")
   }
 
   function refreshAll() {
@@ -184,7 +222,7 @@ KeyboardPanel {
   FocusController {
     id: focusController
     objectName: "focusController"
-    flickable: contentFlick
+    flickable: root.activeDialog ? null : contentFlick
     lineHeight: root.contentLineHeight
     focusBlocked: root.editorActive
     autoFocusFirst: root.view === "settings"
@@ -193,12 +231,22 @@ KeyboardPanel {
   function rebuildFocusTargets() {
     if (!focusController || typeof focusController.setTargets !== "function")
       return
+    if (root.activeDialog) {
+      focusController.setTargets(root.activeDialog.collectFocusTargets())
+      if (!focusController.isTargetLive(focusController.current))
+        focusController.focusItem(root.activeDialog.cancelControl)
+      return
+    }
     var list = []
     if (stalledMessage && typeof stalledMessage.collectFocusTargets === "function")
       list = list.concat(stalledMessage.collectFocusTargets())
     list = list.concat(restartBanner.collectFocusTargets())
     if (root.view === "settings")
-      list = list.concat(settingsHeader.collectFocusTargets())
+      list.push(settingsFooter.backControl)
+    if (root.hasRail) {
+      for (var i = 0; i < navigationRows.count; i++)
+        list.push(navigationRows.itemAt(i))
+    }
     if (contentLoader.item && typeof contentLoader.item.collectFocusTargets === "function")
       list = list.concat(contentLoader.item.collectFocusTargets())
     if (root.view !== "settings")
@@ -206,6 +254,10 @@ KeyboardPanel {
     if (settingsFooter.shown)
       list = list.concat(settingsFooter.collectFocusTargets())
     focusController.setTargets(list)
+    if (root.focusBeforeDialog) {
+      focusController.focusItem(root.focusBeforeDialog)
+      root.focusBeforeDialog = null
+    }
     if (focusController.index < 0 && !root.editorActive)
       keyCatcher.forceActiveFocus()
     if (root.view === "settings" && contentLoader.item
@@ -235,6 +287,20 @@ KeyboardPanel {
     scheduleFocusRebuild()
   }
   onFocusShapeChanged: scheduleFocusRebuild()
+  onActiveProviderIdChanged: {
+    if (contentFlick)
+      contentFlick.contentY = 0
+    resetChoiceProviderId = ""
+    scheduleFocusRebuild()
+  }
+  onActiveDialogChanged: {
+    if (!focusController)
+      return
+    if (activeDialog && !focusBeforeDialog)
+      focusBeforeDialog = focusController.current
+    focusController.index = -1
+    scheduleFocusRebuild()
+  }
   onAgentServiceChanged: scheduleFocusRebuild()
   onIsOpenChanged: {
     if (!isOpen) {
@@ -255,7 +321,12 @@ KeyboardPanel {
     anchors.fill: parent
     blocked: root.editorActive
 
-    onCloseRequested: root.close()
+    onCloseRequested: {
+      if (root.activeDialog)
+        root.activeDialog.canceled()
+      else
+        root.close()
+    }
     onTabRequested: function (direction) {
       focusController.move(direction)
     }
@@ -271,22 +342,22 @@ KeyboardPanel {
       height: 0
       Shortcut {
         sequences: ["PgDown", "Page Down"]
-        enabled: root.isOpen && !keyCatcher.blocked
+        enabled: root.isOpen && !keyCatcher.blocked && !root.activeDialog
         onActivated: focusController.scrollPage(1)
       }
       Shortcut {
         sequences: ["PgUp", "Page Up"]
-        enabled: root.isOpen && !keyCatcher.blocked
+        enabled: root.isOpen && !keyCatcher.blocked && !root.activeDialog
         onActivated: focusController.scrollPage(-1)
       }
       Shortcut {
         sequence: "Home"
-        enabled: root.isOpen && !keyCatcher.blocked
+        enabled: root.isOpen && !keyCatcher.blocked && !root.activeDialog
         onActivated: focusController.scrollHome()
       }
       Shortcut {
         sequence: "End"
-        enabled: root.isOpen && !keyCatcher.blocked
+        enabled: root.isOpen && !keyCatcher.blocked && !root.activeDialog
         onActivated: focusController.scrollEnd()
       }
       Timer {
@@ -368,24 +439,108 @@ KeyboardPanel {
           }
           onVisibleChanged: root.scheduleFocusRebuild()
         }
+      }
 
-        SettingsHeader {
-          id: settingsHeader
-          objectName: "settingsHeader"
-          width: parent.width
-          visible: root.view === "settings"
-          tab: root.settingsTab
-          changes: root.agentService
-              ? Settings.settingsChanges(
-                  root.agentService.settingsState ? root.agentService.settingsState.snapshot : null,
-                  root.agentService.settingsDraft)
-              : null
-          innerRadius: stalledMessage.visible ? 0 : root.innerRadius
-          foreground: Commons.Color.foreground
-          fontFamily: Style.font.family
-          onBackRequested: root.backToUsage()
-          onTabSelected: function (id) { root.settingsTab = id }
+      Rectangle {
+        id: providerRail
+        objectName: "providerNavigation"
+        visible: root.hasRail
+        x: root.detailGap
+        y: header.height + root.detailGap
+        width: Style.space(root.showProviderNames ? 154 : 56)
+        height: Math.max(0, footerArea.y - y - root.detailGap)
+        radius: Style.space(12)
+        color: Tokens.mix(Commons.Color.popups.background, Commons.Color.foreground, 0.055)
+
+        Flickable {
+          id: navigationFlick
+
+          anchors.fill: parent
+          anchors.margins: root.detailGap
+          contentWidth: width
+          contentHeight: root.navigationHeight
+          boundsBehavior: Flickable.StopAtBounds
+          flickableDirection: Flickable.VerticalFlick
+          interactive: contentHeight > height
+          clip: true
+
+          Column {
+            spacing: root.navigationSpacing
+
+            Repeater {
+              id: navigationRows
+              model: root.navigationItems.length
+
+              NavigationButton {
+                id: providerButton
+                required property int index
+                function step(delta) {
+                  var count = navigationRows.count
+                  var next = navigationRows.itemAt((index + delta + count) % count)
+                  if (next && focusController.focusItem(next))
+                    next.focusActivate()
+                }
+                Keys.onDownPressed: step(1)
+                Keys.onUpPressed: step(-1)
+                onSelectedChanged: if (selected) reveal()
+                onYChanged: if (selected) reveal()
+                onVisibleChanged: if (visible && selected) reveal()
+                readonly property real viewportHeight: navigationFlick.height
+                onViewportHeightChanged: if (selected) reveal()
+
+                readonly property var entry: root.navigationItems[index]
+                readonly property var provider: root.inSettings ? null : entry
+                readonly property string label: entry ? (root.inSettings ? entry.label : entry.name) : ""
+                readonly property bool pending: !!(entry && root.pendingTabs && root.pendingTabs[entry.id])
+                objectName: root.inSettings ? "settingsNavigationButton" : "providerNavigationButton"
+                text: root.showProviderNames ? label : ""
+                iconText: !root.inSettings || !entry ? ""
+                    : entry.id === "providers" ? "\u{F0328}"
+                    : entry.id === "general" ? Tokens.GLYPH_SETTINGS : "\u{F02FC}"
+                tooltipText: !root.showProviderNames ? label : ""
+                selected: !!entry && entry.id === (root.inSettings ? root.settingsTab : root.activeProviderId)
+                Accessible.name: label
+                Accessible.description: pending ? "Unsaved changes" : provider ? provider.note : ""
+                onActivated: {
+                  if (root.inSettings && entry)
+                    root.settingsTab = entry.id
+                  else if (provider)
+                    root.chooseProvider(provider.id)
+                }
+
+                Rectangle {
+                  visible: providerButton.pending
+                  anchors.right: parent.right
+                  anchors.rightMargin: Style.space(5)
+                  y: root.showProviderNames ? (parent.height - height) / 2 : Style.space(5)
+                  width: Style.space(5)
+                  height: width
+                  radius: width / 2
+                  color: providerButton.accentText
+                }
+
+                ProviderIcon {
+                  visible: !root.inSettings
+                  x: root.showProviderNames ? Style.space(8) : (providerButton.width - width) / 2
+                  anchors.verticalCenter: parent.verticalCenter
+                  providerId: providerButton.provider ? providerButton.provider.id : ""
+                  size: Style.font.icon
+                  foreground: providerButton.foreground
+                }
+
+                horizontalPadding: root.showProviderNames ? Style.space(root.inSettings ? 10 : 29) : Style.space(6)
+                leftAlign: root.showProviderNames
+              }
+            }
+          }
         }
+      }
+
+      Rectangle {
+        anchors.fill: contentFlick
+        visible: root.hasRail
+        radius: Style.space(12)
+        color: Tokens.mix(Commons.Color.popups.background, Commons.Color.foreground, Tokens.DETAIL_LIFT)
       }
 
       Flickable {
@@ -393,8 +548,9 @@ KeyboardPanel {
         objectName: "contentFlick"
         anchors.top: header.bottom
         anchors.bottom: footerArea.top
-        anchors.left: parent.left
+        anchors.left: root.hasRail ? providerRail.right : parent.left
         anchors.right: parent.right
+        anchors.margins: root.hasRail ? root.detailGap : 0
         contentWidth: width
         contentHeight: contentLoader.item ? contentLoader.item.implicitHeight : 0
         clip: true
@@ -450,7 +606,10 @@ KeyboardPanel {
           width: parent.width
           visible: root.view !== "settings"
           innerRadius: root.innerRadius
-          statusText: root.overview.statusText
+          statusText: root.shownStatus
+          refreshEnabled: root.overview.rows.length > 0
+              && !(root.agentService && root.agentService.maintenanceState
+                && root.agentService.maintenanceState.blocked)
           foreground: Commons.Color.foreground
           fontFamily: Style.font.family
           onRefreshRequested: root.refreshAll()
@@ -467,6 +626,7 @@ KeyboardPanel {
           foreground: Commons.Color.foreground
           fontFamily: Style.font.family
           onShownChanged: root.scheduleFocusRebuild()
+          onBackRequested: root.backToUsage()
         }
       }
     }
@@ -480,19 +640,21 @@ KeyboardPanel {
       foreground: Commons.Color.foreground
       fontFamily: Style.font.family
       onCanceled: root.resetChoiceProviderId = ""
+      onFocusShapeChanged: if (visible) root.scheduleFocusRebuild()
 
       Repeater {
-        model: root.resetChoices
+        model: root.resetChoices.length
         delegate: ActionButton {
           id: choiceButton
           objectName: "resetChoice"
-          required property var modelData
-          property string choiceId: modelData.id
+          required property int index
+          readonly property var modelData: root.resetChoices[index]
+          readonly property string choiceId: modelData ? modelData.id : ""
           width: parent ? parent.width : 0
           height: choiceText.implicitHeight + Style.space(12)
           tonal: false
           bordered: true
-          Accessible.name: modelData.accessibleName
+          Accessible.name: modelData ? modelData.accessibleName : ""
           onActivated: root.chooseReset(choiceId)
 
           Column {
@@ -504,7 +666,7 @@ KeyboardPanel {
 
             Text {
               width: parent.width
-              text: choiceButton.modelData.dateText.length
+              text: !choiceButton.modelData ? "" : choiceButton.modelData.dateText.length
                   ? choiceButton.modelData.kindLabel + " · " + choiceButton.modelData.dateText
                   : choiceButton.modelData.kindLabel
               color: Commons.Color.foreground
@@ -517,7 +679,7 @@ KeyboardPanel {
             Text {
               width: parent.width
               visible: text.length > 0
-              text: choiceButton.modelData.effectText
+              text: choiceButton.modelData ? choiceButton.modelData.effectText : ""
               color: Util.alpha(Commons.Color.foreground, Tokens.TEXT_SECONDARY)
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -543,13 +705,27 @@ KeyboardPanel {
     }
   }
 
+  component NavigationButton: ActionButton {
+    width: navigationFlick.width
+    height: root.navigationButtonHeight
+    radius: Style.space(8)
+    tonal: selected
+    surface: providerRail.color
+    Accessible.role: Accessible.PageTab
+    Accessible.selected: selected
+    onActiveFocusChanged: if (activeFocus) reveal()
+    function reveal() {
+      navigationFlick.contentY = Scroll.contentYForItem(navigationFlick.contentY,
+          navigationFlick.height, navigationFlick.contentHeight, y, height)
+    }
+  }
+
   // Declared as properties (not default contentItem children): KeyboardPanel's
   // default property is a QQuickItem list and rejects QQmlComponent objects.
   property Component providerContent: Component {
     OverviewList {
       width: contentLoader.width
-      overview: root.overview
-      topRadius: stalledMessage.visible || restartBanner.visible ? 0 : root.innerRadius
+      provider: root.activeProvider
       foreground: Commons.Color.foreground
       fontFamily: Style.font.family
       onActionRequested: function (id, action) { root.runAction(id, action) }
@@ -564,6 +740,7 @@ KeyboardPanel {
       Binding on tab { value: root.settingsTab }
       onTabChanged: root.settingsTab = tab
       agentService: root.agentService
+      dialogParent: popupBody
       foreground: Commons.Color.foreground
       fontFamily: Style.font.family
     }

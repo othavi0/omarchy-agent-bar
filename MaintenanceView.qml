@@ -11,6 +11,9 @@ Item {
   id: root
 
   property var agentService: null
+  property Item dialogParent: null
+  readonly property var activeDialog: updateConfirmDialog.visible ? updateConfirmDialog
+      : uninstallConfirmDialog.visible ? uninstallConfirmDialog : null
   property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
   property bool settingsLocked: true
@@ -277,7 +280,7 @@ Item {
       spacing: Style.space(8)
 
       SectionHeader {
-        text: "Danger zone"
+        text: "Uninstall"
         danger: true
         bleed: root.edgeBleed
         foreground: root.foreground
@@ -319,7 +322,8 @@ Item {
 
   ConfirmDialog {
     id: updateConfirmDialog
-    opened: !!ui.updateConfirmOpen
+    parent: root.dialogParent || root
+    opened: root.visible && !!ui.updateConfirmOpen
     title: root.updateConfirm.title
     message: root.updateConfirm.message
     cancelText: root.updateConfirm.cancelText
@@ -339,7 +343,9 @@ Item {
 
   ConfirmDialog {
     id: uninstallConfirmDialog
-    opened: !!ui.uninstallConfirmOpen
+    objectName: "uninstallConfirmDialog"
+    parent: root.dialogParent || root
+    opened: root.visible && !!ui.uninstallConfirmOpen
     title: "Uninstall Agent Bar"
     message: ui.uninstallArmed
         ? (ui.purgeSettings

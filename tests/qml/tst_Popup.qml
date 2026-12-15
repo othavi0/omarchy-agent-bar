@@ -126,10 +126,10 @@ RepoTestCase {
     verify(src.indexOf("PanelKeyCatcher") >= 0)
     verify(src.indexOf("OverviewList {") >= 0)
     verify(src.indexOf("PopupFooter {") >= 0)
-    verify(src.indexOf("SettingsHeader {") >= 0)
+    verify(src.indexOf("SettingsHeader {") < 0)
     verify(src.indexOf("ProviderRail") < 0)
     verify(src.indexOf("ProviderView") < 0)
-    verify(src.indexOf("maxContentWidth: Style.space(520)") >= 0)
+    verify(src.indexOf("maxContentWidth: Style.space(640)") >= 0)
     verify(src.indexOf('objectName: "popupBody"') >= 0)
     verify(src.indexOf("Core.overviewModel(") >= 0)
   }

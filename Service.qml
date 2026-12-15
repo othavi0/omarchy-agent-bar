@@ -185,7 +185,8 @@ Item {
   function openSettings(owner) {
     if (maintenanceState.blocked)
       return
-    requestPopup(owner, selectedProviderId || null, "settings")
+    var current = popupOwner && popupOwner.owner === owner ? popupOwner.providerId : selectedProviderId
+    requestPopup(owner, current || null, "settings")
     if (!settingsState || settingsState.phase === "closed") {
       settingsGeneration++
       settingsState = Settings.settingsBeginLoad(settingsGeneration)

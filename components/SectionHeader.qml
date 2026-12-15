@@ -31,7 +31,7 @@ Item {
 
     Text {
       text: root.text
-      color: root.danger ? Commons.Color.urgent : Util.alpha(root.foreground, Tokens.TEXT_TERTIARY)
+      color: root.danger ? Commons.Color.urgent : root.foreground
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
       font.bold: true

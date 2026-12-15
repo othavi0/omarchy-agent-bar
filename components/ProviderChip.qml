@@ -31,6 +31,10 @@ WidgetButton {
   hasVisualContent: true
   fixedWidth: vertical ? -1 : content.implicitWidth
   fixedHeight: vertical ? Style.bar.iconSlot : -1
+  Accessible.role: Accessible.Button
+  Accessible.name: root.accessibleLabel
+  Accessible.description: root.cueLabel
+  Accessible.onPressAction: root.triggerPress(Qt.LeftButton)
 
   Row {
     id: content
@@ -52,8 +56,7 @@ WidgetButton {
         sourceSize.width: root.paintedIconSize
         sourceSize.height: root.paintedIconSize
         fillMode: Image.PreserveAspectFit
-        Accessible.name: root.displayName
-        Accessible.role: Accessible.Graphic
+        Accessible.ignored: true
       }
 
       Image {
@@ -78,8 +81,7 @@ WidgetButton {
         anchors.fill: tintSource
         colorization: 1.0
         colorizationColor: root.foreground
-        Accessible.name: root.displayName
-        Accessible.role: Accessible.Graphic
+        Accessible.ignored: true
       }
     }
 
@@ -92,8 +94,7 @@ WidgetButton {
       anchors.verticalCenter: parent.verticalCenter
       renderType: Text.NativeRendering
       textFormat: Text.PlainText
-      Accessible.name: root.accessibleLabel
-      Accessible.role: Accessible.StaticText
+      Accessible.ignored: true
     }
 
     Text {
@@ -105,8 +106,7 @@ WidgetButton {
       anchors.verticalCenter: parent.verticalCenter
       renderType: Text.NativeRendering
       textFormat: Text.PlainText
-      Accessible.name: root.cueLabel.length > 0 ? root.cueLabel : root.stateCue
-      Accessible.role: Accessible.StaticText
+      Accessible.ignored: true
     }
   }
 }

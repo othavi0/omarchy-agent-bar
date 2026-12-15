@@ -23,6 +23,7 @@ Button {
       Commons.Color.foreground)
 
   height: Style.spacing.controlHeight
+  radius: Math.max(Style.cornerRadius, Style.space(7))
   bordered: false
   focusable: true
   horizontalPadding: Style.space(8)
