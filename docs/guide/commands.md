@@ -121,8 +121,9 @@ or starts any process:
   must be `true`. Unknown fields and trailing bytes after the object are
   rejected with exit `3`.
 
-After confirmation, stderr gets `confirmed <targetVersion>`. The command
-writes the running marker and starts the unit
+After confirmation, stderr gets
+`agent-bar: update apply: confirmed <targetVersion>`; after the terminal
+phrase the line ends at `confirmed`. The command writes the running marker and starts the unit
 `agent-bar-update-<txid>` with `systemd-run --user`, passing the caller's
 `HOME`, `XDG_STATE_HOME`, and `PATH`. It prints one stdout JSON line:
 
@@ -300,7 +301,7 @@ stderr.
 | `0` | Request processed; provider failures may still be typed data |
 | `1` | Generic operation failure, including login pre-flight failures |
 | `2` | CLI grammar or unsupported value |
-| `3` | Settings/input validation surfaced by `config` commands |
+| `3` | Settings/input validation: `config`, a rejected `update apply` or `uninstall` confirmation, bare `update`, or an invalid reset id |
 | `4` | Status/schema/serialization invariant; `status` also exits 4 when settings fail to load |
 | `5` | Plugin integration or delegation failure |
 | `70` | Unexpected internal failure |

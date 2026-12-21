@@ -164,6 +164,14 @@ option and the confirmation show the reset's effect and validity. It adds
 `UX-088`, and `UX-089`:
 [docs/specs/v10/amendments/2026-11-10-reset-kinds-design.md](amendments/2026-11-10-reset-kinds-design.md).
 
+The provider sidebar, dated 2026-12-14, replaces the list of provider
+groups with a sidebar and the detail of one provider. Settings puts its
+sections in the same sidebar. The empty bar keeps a settings button,
+severity is named in words, and confirmation dialogs hold the focus. It
+amends `UX-020`, `UX-083`, `UX-090`, `UX-091`, `A11Y-007`, and `A11Y-027`,
+and is the current layout:
+[docs/specs/v10/amendments/2026-12-14-provider-sidebar-design.md](amendments/2026-12-14-provider-sidebar-design.md).
+
 ## Product statement
 
 Agent Bar v10 is an Omarchy Quattro Quickshell plugin. Its only graphical
@@ -201,19 +209,23 @@ application, an AUR product, or a cargo-binstall product.
    [2026-09-14 update execution removed](amendments/2026-09-14-remove-update-execution-design.md),
    [2026-09-15 v9 migration removed](amendments/2026-09-15-remove-v9-migration-design.md),
    [2026-09-15 live Quickshell probe](amendments/2026-09-15-live-quickshell-probe-design.md),
+   [2026-09-15 Codex app-server only](amendments/2026-09-15-codex-app-server-only-design.md),
+   [2026-09-15 drop account and error.code](amendments/2026-09-15-drop-unread-status-fields-design.md),
+   [2026-09-17 Amp removed](amendments/2026-09-17-remove-amp-provider-design.md),
+   [2026-09-21 Grok empty reading](amendments/2026-09-21-grok-empty-reading-design.md),
    [2026-09-22 banked usage resets](amendments/2026-09-22-usage-resets-design.md),
    [2026-09-22 update apply in the popup](amendments/2026-09-22-update-apply-in-popup-design.md),
    [2026-09-22 update apply detached](amendments/2026-09-22-update-apply-detached-design.md),
    [2026-10-21 popup overview redesign](amendments/2026-10-21-popup-overview-redesign-design.md),
    [2026-10-21 overview headline removed](amendments/2026-10-21-remove-overview-headline-design.md),
+   [2026-10-21 popup drawer](amendments/2026-10-21-popup-drawer-design.md),
+   [2026-10-31 popup grid layout](amendments/2026-10-31-popup-grid-layout-design.md),
+   [2026-10-31 Ultra plans and quiet notices](amendments/2026-10-31-ultra-plans-quiet-notices-design.md),
+   [2026-11-01 popup compact cleanup](amendments/2026-11-01-popup-compact-cleanup-design.md),
    [2026-11-10 reset kinds](amendments/2026-11-10-reset-kinds-design.md),
    [2026-11-18 Antigravity Argon window](amendments/2026-11-18-antigravity-argon-window-design.md),
-   [2026-12-01 Use reset only with a claim program](amendments/2026-12-01-use-reset-only-with-a-claim-program-design.md).
-
-   [2026-09-15 Codex app-server only](amendments/2026-09-15-codex-app-server-only-design.md).
-
-   [2026-09-15 Codex app-server only](amendments/2026-09-15-codex-app-server-only-design.md),
-   [2026-09-15 drop account and error.code](amendments/2026-09-15-drop-unread-status-fields-design.md).
+   [2026-12-01 Use reset only with a claim program](amendments/2026-12-01-use-reset-only-with-a-claim-program-design.md),
+   [2026-12-14 provider sidebar](amendments/2026-12-14-provider-sidebar-design.md).
 
 When two statements conflict, the earlier contract in this reading order wins
 unless a later file explicitly identifies the requirement ID it refines.

@@ -94,9 +94,8 @@ The manifest records:
 The doctor-facing ownership classification (`owned/current`, `owned/legacy`,
 `modified legacy`, `ambiguous`, `unrelated`) that `CLEAN-001` through
 `CLEAN-007` described is retired with `doctor scan` and `doctor clean`
-themselves by the 2026-09-15 amendment. `src/plugin/ownership.rs` stays in
-the crate: `bundle.rs` calls its `hash_bytes` for plugin-bundle SHA-256
-receipt hashing, unrelated to doctor's legacy-artifact classification.
+themselves by the 2026-09-15 amendment. `src/plugin/ownership.rs` is gone
+too; `bundle.rs` hashes the plugin bundle for its receipt on its own.
 
 ## Installed legacy removal
 
@@ -189,16 +188,19 @@ soon as the handoff is accepted without depending on the QML service it may
 be running under.
 
 Amended by the 2026-09-14 update-execution removal:
-`docs/specs/v10/amendments/2026-09-14-remove-update-execution-design.md`.
-Update no longer mutates the plugin directory, queues a unit, or restarts
-the shell at all; the helper keeps only the read-only `update check`, and
-the user runs `omarchy plugin update othavi0.agent-bar &&
-omarchy-restart-shell` themself.
+`docs/specs/v10/amendments/2026-09-14-remove-update-execution-design.md`,
+and again by the 2026-09-22 detached update run:
+`docs/specs/v10/amendments/2026-09-22-update-apply-detached-design.md`.
+The helper never writes the plugin directory itself and never restarts the
+shell. `update apply` starts a transient `systemd-run --user` unit that runs
+`update run`, which calls the Omarchy plugin manager; `update status` reports
+the result (`CLI-029` to `CLI-029C`). The terminal fallback is
+`omarchy plugin update othavi0.agent-bar --yes && omarchy-restart-shell`.
 
-- `MIG-020`: **Retired**, removed by the 2026-09-14 amendment. `update
-  apply` and its detached unit no longer exist.
-- `MIG-021`: `update check` reads the distribution repository's
-  `bundle.json` receipt over HTTPS and reports `reinstallRequired: true`,
+- `MIG-020`: **Retired**, removed by the 2026-09-14 amendment. The current
+  `update apply` is specified by `CLI-029` to `CLI-029C`.
+- `MIG-021`: `update check` reads this repository's `bundle.json`
+  receipt from `master` over HTTPS and reports `reinstallRequired: true`,
   forcing `available`/`latestCompatible` null, whenever the live plugin root
   has no `.git` directory, since a pre-conversion tree cannot be
   fast-forwarded and must be reinstalled through `omarchy plugin add`.
@@ -209,7 +211,8 @@ omarchy-restart-shell` themself.
   seam, falling back to the build's `MINIMUM_QUICKSHELL_VERSION` with a
   stderr warning when the probe fails or its output does not parse.
 - `MIG-022`: `uninstall` purges only Agent Bar's own XDG state (with
-  `purge`) under the exclusive maintenance lock, then detaches
+  `purge`), settings and cache under the exclusive maintenance lock and
+  `$XDG_STATE_HOME/agent-bar` right after releasing it, then detaches
   unconditionally to `omarchy plugin remove othavi0.agent-bar --yes`, which
   owns disabling the bar entry, deleting the plugin directory, and
   rescanning.
@@ -223,8 +226,9 @@ omarchy-restart-shell` themself.
 - `MIG-025` (amended 2026-09-14): `uninstall` resolves `omarchy` and
   `systemd-run` to absolute executable paths before consuming the
   confirmation or purging any state, so a missing tool fails closed before
-  anything destructive happens. `update` performs no such resolution: it
-  has no mutation to fail closed before.
+  anything destructive happens. `update apply` resolves the same two tools
+  after its confirmation and before it writes its marker, and exits `5` when
+  either is missing. `update check` needs neither.
 - `MIG-026`: A non-git plugin root removed by `omarchy plugin remove` is
   backed up by Omarchy to a timestamped sibling rather than deleted
   (verified Omarchy behavior), so the one-time migration path is safe.

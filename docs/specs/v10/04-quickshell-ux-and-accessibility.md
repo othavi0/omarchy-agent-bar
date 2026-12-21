@@ -15,13 +15,17 @@ verified Quattro-native glyphs or explicit English text labels.
   chip and the popup always name the same number.
 - `UX-003`: Do not render `AB`, `Agent Bar`, or a generic leading product icon.
 - `UX-004` (superseded 2026-10-21 by `UX-078`, amended 2026-10-31): Left
-  click opens the popup with the clicked provider's group selected.
+  click opens the popup on the clicked provider's detail (amended
+  2026-12-14).
 - `UX-005`: Left-clicking the same provider while open closes the popup.
 - `UX-006` (superseded 2026-10-21 by `UX-078`, amended 2026-10-31):
-  Left-clicking another provider selects that provider's group without
-  closing.
+  Left-clicking another provider shows that provider's detail without
+  closing (amended 2026-12-14).
 - `UX-007`: Middle click requests one all-provider cache-bypass refresh.
 - `UX-008`: Right click opens Settings.
+- `UX-008A` (added 2026-12-14): With no provider enabled, the widget renders
+  one settings button (accessible name `Agent Bar settings`) in place of the
+  chips; left or right click opens Settings.
 - `UX-009`: Mouse wheel over a bar chip has no effect.
 - `UX-010`: Each chip registers and unregisters a Quattro bar click target and
   implements the host trigger protocol.
@@ -38,36 +42,48 @@ verified Quattro-native glyphs or explicit English text labels.
 
 ## Popup layout
 
-The [provider sidebar amendment](amendments/2026-12-14-provider-sidebar-design.md)
-describes the current provider detail view. The Overview below records the
-previous layout.
-
-Amended 2026-10-21, 2026-10-31, and 2026-11-01: the rail and the
-single-provider pane are replaced by one group per enabled provider, and a
-footer. Every group shows every window; nothing folds. The popup starts
-directly with the groups; there is no headline band. See
-`docs/specs/v10/amendments/2026-11-10-reset-kinds-design.md`,
-`docs/specs/v10/amendments/2026-11-01-popup-compact-cleanup-design.md`,
-`docs/specs/v10/amendments/2026-10-31-popup-grid-layout-design.md`,
-`docs/specs/v10/amendments/2026-10-21-popup-overview-redesign-design.md`,
-and `docs/specs/v10/amendments/2026-10-21-remove-overview-headline-design.md`.
+The popup is a sidebar and one detail pane over a pinned footer. The sidebar
+lists the enabled providers in bar order; the pane shows the selected
+provider with every usage window. Settings uses the same two surfaces, with
+its sections in the sidebar. See the
+[provider sidebar amendment](amendments/2026-12-14-provider-sidebar-design.md),
+which is the current layout. The dated entries after it record the layouts
+it replaced and the parts that still hold.
 
 ```text
-+--------------------------------------------------------+
-| [C] Claude Max            1 Fable · 1 full [Use reset] |
-| 5-hour       [==============    ]  76%  1h 32m (14:09) |
-| Weekly       [=======           ]  37%          2d 20h |
-+========================================================+
-| [O] Codex Plus                                         |
-| 5-hour       [=                 ]   2%  4h 10m (16:47) |
-+========================================================+
-| Updated 1m ago · % used     [R] Refresh  [S] Settings  |
-+--------------------------------------------------------+
++----------------------------------------------------------------+
+| +-------------+ +--------------------------------------------+ |
+| |[C] Claude   | | [C] Claude Max   1 Fable · 1 full [Use r.] | |
+| | O  Codex    | | Window                           Renews in | |
+| | G  Grok     | | 5-hour   [===========   ]  76%      1h 32m | |
+| | A  Antigr.  | | Weekly   [=====         ]  37%      2d 20h | |
+| +-------------+ +--------------------------------------------+ |
++----------------------------------------------------------------+
+| Updated 1m ago                     [R] Refresh   [S] Settings  |
++----------------------------------------------------------------+
 ```
 
-`C` and `O` represent provider icons. `R` and `S` represent the native
-refresh and settings glyphs; these letters are not literal UI. `=====`
-rows are the band of popup floor between groups.
+`C`, `O`, `G`, and `A` represent provider icons, and the brackets around
+`C` the selected entry. `R` and `S` represent the native refresh and
+settings glyphs; these letters are not literal UI.
+
+- Provider sidebar (2026-12-14; amends `UX-020`, `UX-083`, `UX-090`,
+  `UX-091`, `A11Y-007`, and `A11Y-027`):
+  - One provider is selected at a time. An unavailable selection falls back
+    to the first enabled provider. With none enabled there is no sidebar,
+    and the popup says `Show providers from Settings to see their usage
+    here.`
+  - The sidebar shows an icon and a name. When the popup is narrow it shows
+    the icon only, with the name as tooltip and accessible name.
+  - The pane keeps the `UX-090` anatomy for its one provider: a header line
+    (icon, name, plan, note, actions) over one line per window, under the
+    `Window` and `Renews in` headings. When the reset column does not fit,
+    the reset text moves under the line.
+  - The footer reports the freshness of the provider on screen (`Updated
+    <age>`, `Refreshing…`, or `No live readings`), then `Refresh` and
+    `Settings`. It does not repeat the unit. `Refresh` requests every
+    enabled provider.
+  - Returning from Settings shows the provider that was selected before.
 
 - `UX-090` and `UX-091` (added 2026-11-01): the provider group is a header
   line (icon, name, plan, note, actions) over one line per window, whose
@@ -105,7 +121,8 @@ rows are the band of popup floor between groups.
   `docs/specs/v10/amendments/2026-10-21-popup-drawer-design.md`.
 
 - `UX-013` (superseded 2026-10-21 by `UX-075`): The left rail is visually
-  separate and uses provider icons only. There is no rail.
+  separate and uses provider icons only. The 2026-12-14 sidebar is a new
+  surface with icons and names.
 - `UX-014` (amended 2026-09-10, superseded 2026-10-21 by `A11Y-024`): Provider names are available through
   tooltips and accessibility. Each provider slot's tooltip and accessible name
   read like the chip's accessible label, with `critical` appended when a
@@ -126,14 +143,15 @@ rows are the band of popup floor between groups.
   present, and the provider refresh control. Connection state is implied
   structurally (windows render only when a reading exists) and update age
   lives in the pane's neutral age caption (`UX-028`).
-- `UX-018` (superseded 2026-10-21 by `UX-075` and `UX-078`): Every enabled
-  provider is a row; at most one row's detail is open.
-- `UX-019` (amended 2026-09-10, 2026-10-21): Every band, rule, row fill, and
-  footer runs edge to edge to the popup border, Settings included; text
-  carries its own indent. Settings sections still open with a titled rule.
-  See
-  `docs/specs/v10/amendments/2026-09-10-settings-tabs-and-rail-state-design.md`
-  and `docs/specs/v10/amendments/2026-10-21-popup-overview-redesign-design.md`.
+- `UX-018` (superseded 2026-10-21 by `UX-075` and `UX-078`, then
+  2026-12-14 by the provider sidebar): Every enabled provider is a sidebar
+  entry; the detail pane shows one.
+- `UX-019` (amended 2026-09-10, 2026-10-21, 2026-12-14): The footers and
+  their rules run edge to edge to the popup border. The sidebar and the
+  detail pane are rounded surfaces with equal outer and inner gaps, and the
+  rules inside the Settings pane run edge to edge to that pane. Text carries
+  its own indent. See
+  `docs/specs/v10/amendments/2026-12-14-provider-sidebar-design.md`.
 - `UX-020`: Popup dimensions use Quattro fitting helpers and the current screen
   geometry; fixed sizes are maximum intentions, not unconditional dimensions.
   Content-fit height has a small compact floor only; no large empty minimum.
@@ -145,17 +163,17 @@ rows are the band of popup floor between groups.
 - `UX-020C` (amended 2026-09-04, 2026-10-21 twice): Severity is computed from
   `usedPercent`, independent of the displayed metric, using the notification
   thresholds: at or above 95 the window is Critical, at or above 90 it is
-  Warning. The popup shows no severity tag and, since 2026-10-31, no alert
-  glyph: each window's accessible name carries `critical` or `low`
-  (`A11Y-027`) when the provider has one
-  (`docs/specs/v10/amendments/2026-10-21-remove-overview-headline-design.md`), a critical window renders its numeral and track in the urgent
-  theme colour whether it is the lead or a compact row, and a ready provider
-  with a critical window shows the alert glyph (`UX-085`) on its bar chip; the cue's
-  accessible name carries the word `critical` even when the chip numeral
-  belongs to a non-critical session window. Every level carries a word; no level is
-  colour-only.
+  Low. The popup names both in words under the window's line, `Critical` or
+  `Low quota` (amended 2026-12-14), and each window's accessible name
+  carries `critical` or `low` (`A11Y-027`). A critical window renders its
+  numeral and track in the urgent theme colour, and a ready provider with a
+  critical window shows the alert glyph (`UX-085`) on its bar chip; the
+  cue's accessible name carries the word `critical` even when the chip
+  numeral belongs to a non-critical session window. Every level carries a
+  word; no level is colour-only.
 - `UX-020D` (amended 2026-09-04, 2026-09-10, 2026-10-21, 2026-10-31): The
-  popup shows every window in delivered order (`UX-087`); the lead election
+  detail pane shows every window of its provider in delivered order
+  (`UX-087`); the lead election
   below feeds the bar chip numeral. The lead window is elected deterministically: a session window (window id
   `session`, `gemini-5h`, or `3p-5h`) leads whenever present, and among
   several the one with the lowest remaining percentage, ties keeping the
@@ -169,19 +187,19 @@ rows are the band of popup floor between groups.
   hours. A critical non-lead window still drives severity (`UX-020C`); it
   never takes the number. See
   `docs/specs/v10/amendments/2026-09-04-session-window-leads-design.md`.
-- `UX-020B` (amended 2026-09-10, 2026-10-21, 2026-10-31, 2026-11-01): The
-  popup keeps no selected group. Every group rests on the same slab, a
-  click on a group changes nothing, and no group draws a focus ring.
-  Settings has no idle selected-looking border. See
-  `docs/specs/v10/amendments/2026-11-01-popup-compact-cleanup-design.md`.
+- `UX-020B` (amended 2026-09-10, 2026-10-21, 2026-10-31, 2026-11-01,
+  2026-12-14): The selected sidebar entry carries a solid fill in the theme
+  accent and stays distinct from keyboard focus. The detail pane itself is
+  not selectable and draws no focus ring.
 - `UX-021`: The popup opens on the monitor that received the interaction.
 - `UX-022`: Only one agent-bar popup is visible across all monitors.
 - `UX-023` (amended 2026-11-01): Moving the popup to another monitor
   preserves the service state.
-- `UX-024` (superseded 2026-10-21 by `UX-078`): Selection, the collapsed
-  flag, and scroll position persist while the popup remains open.
-- `UX-025` (superseded 2026-10-21 by `UX-078`): A new open scrolls the rows
-  to the top and keeps the selected row open.
+- `UX-024` (superseded 2026-10-21 by `UX-078`, amended 2026-12-14): The
+  selected provider persists while the popup remains open, Settings
+  included. Changing provider or section scrolls the pane to the top.
+- `UX-025` (superseded 2026-10-21 by `UX-078`, amended 2026-12-14): A new
+  open scrolls the pane to the top on the clicked provider.
 
 ## Provider states
 
@@ -192,8 +210,9 @@ rows are the band of popup floor between groups.
   fault, and renders as such. Bar and popup treat a stale provider exactly
   like a ready one — same opacity, same severity colour, no cue, no urgent
   tint, no error text, and no recovery action. The popup's only
-  acknowledgement is the neutral note `Updated <age>` under the provider
-  name (`UX-088`); `r` remains the way to force a collection. The typed error and
+  acknowledgement is the neutral note `Updated <age>` in the detail
+  header (`UX-088`); the footer `Refresh` remains the way to force a
+  collection. The typed error and
   the `retry` action stay in the status JSON for `agent-bar status`; the UI
   does not surface them.
 
@@ -215,21 +234,25 @@ rows are the band of popup floor between groups.
 
 ## Settings
 
-Settings (amended 2026-09-10) is split into three tabs switched by a row of
-native `Button`s with `PageTab` roles, each section opening with its title and a rule to the right
-edge instead of a full-width separator:
+Settings (amended 2026-09-10 and 2026-12-14) has three sections, listed in
+the sidebar where the providers were. Each block in the detail pane opens
+with its title and a rule to the pane edge:
 
 - `Providers`: the providers on the bar under `On the bar`, the rest under
   `Hidden`, each with its enable switch and, on the bar section, order
   controls;
 - `General`: the used/remaining selector with a preview of the chip number,
   a native numeric refresh interval control, and the notification toggle;
-- `About`: the installed version with the update controls and the danger
-  zone. There is no automatic-updates toggle.
+- `About`: the installed version with the update controls, and `Uninstall`.
+  There is no automatic-updates toggle.
 
-A tab whose fields differ from the saved settings shows `•` after its label.
+A section whose fields differ from the saved settings shows a dot on its
+sidebar entry and `Unsaved changes` as its accessible description. `Back`,
 `Restore defaults`, the unsaved-change count, `Cancel`, and `Save changes`
-sit in a footer pinned under the scroll surface on every tab. See
+sit in a footer pinned under the scroll surface on every section. `Back`
+stays there while Settings loads or fails to load, and keeps the draft and
+the selected provider. Settings has no header. See
+`docs/specs/v10/amendments/2026-12-14-provider-sidebar-design.md` and
 `docs/specs/v10/amendments/2026-09-10-settings-tabs-and-rail-state-design.md`.
 
 Requirements:
@@ -314,16 +337,19 @@ Requirements:
 ## Keyboard and focus
 
 - `A11Y-001`: Use `KeyboardPanel` as the popup keyboard surface.
-- `A11Y-002` (superseded 2026-11-01): Up/Down and `j`/`k` do nothing in
-  the popup; there is no group selection.
+- `A11Y-002` (superseded 2026-11-01, amended 2026-12-14): Up and Down move
+  through the sidebar, wrap at its ends, and select the entry they reach,
+  only while a sidebar entry has focus. `j` and `k` do nothing.
 - `A11Y-003`: Tab and Shift+Tab traverse visible actions in visual order.
 - `A11Y-004` (amended 2026-10-31, 2026-11-01): Enter and Space activate the
-  focused button. The usage view opens with no control focused; Settings
+  focused control. The usage view opens with no control focused; Settings
   opens with focus on Back.
 - `A11Y-005` and `A11Y-006` (superseded 2026-11-01): `r` and `s` do
   nothing. The footer `Refresh` and `Settings` buttons (`UX-083`) and the
   chip's middle and right clicks remain.
-- `A11Y-007`: Escape closes the popup.
+- `A11Y-007` (amended 2026-12-14): Escape closes the popup. With a
+  confirmation dialog open it cancels that dialog and returns focus to the
+  control that opened it. Tab and Shift+Tab stay inside an open dialog.
 - `A11Y-008` (amended 2026-11-01): No letter shortcut remains. While a field
   editor owns input, Tab, Shift+Tab, and Escape still leave it.
 - `A11Y-009`: Every interactive control has native visible focus,
@@ -375,7 +401,8 @@ enabled action in visual order.
   `Accessible` properties.
 - `PanelKeyCatcher.blocked` is true while a text field, spin box, combo popup,
   confirmation editor, or other native editor owns focus.
-- Up/Down and `j`/`k` change provider only when the catcher is not blocked.
+- Up/Down are handled by the focused sidebar entry (`A11Y-002`).
+- While a confirmation dialog is open, the list holds only its controls.
 - PageUp/PageDown/Home/End are handled after the focused item declines them,
   then clamp `contentY` to `0..max(0, contentHeight - height)`.
 

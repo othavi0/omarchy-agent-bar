@@ -59,6 +59,17 @@ QT_QPA_PLATFORM=offscreen QML_XHR_ALLOW_FILE_READ=1 QT_LOGGING_TO_CONSOLE=1 \
   -o -,txt
 ```
 
+The offscreen platform renders no shader, so the tinted Codex and Grok icons
+are missing from its captures. To refresh `preview.png` (from
+`settings-clean-dark.png`) or `docs/images/popup-claude.png` (from
+`ready-dark.png`), run the capture in a headless `cage`:
+
+```bash
+env -u WAYLAND_DISPLAY -u DISPLAY WLR_BACKENDS=headless \
+  WLR_LIBINPUT_NO_DEVICES=1 QT_QPA_PLATFORM=wayland \
+  cage -- scripts/verify-v10-ui
+```
+
 Shell helper:
 
 ```bash
@@ -101,7 +112,8 @@ superseded wherever a numbered spec file or the code says otherwise.
 
 ## Release
 
-Merging to `master` triggers an automatic release: a patch bump (or a minor
+Merging a product change to `master` triggers an automatic release (a
+docs-only merge cuts nothing): a patch bump (or a minor
 or major version set by hand in the pull request, see
 `docs/dev/releasing.md`), Rust gates, and a single `release: v{version}` commit that stamps
 `bin/agent-bar`, `bundle.json`, and the manifest version straight into the

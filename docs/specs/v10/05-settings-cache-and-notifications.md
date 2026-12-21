@@ -172,12 +172,19 @@ request
   with its exact provider target.
 - `CACHE-012`: `Service.qml` owns `pendingForcedTargets`, represented as a set
   of provider IDs or `all`. Requests that arrive during one active helper are
-  unioned; `all` dominates. Completion starts exactly one follow-up helper for
-  that union, then clears only the targets captured by that follow-up.
+  unioned; `all` dominates. Completion starts exactly one follow-up helper that
+  covers that union (one pending ID targets that provider; two or more
+  refresh every enabled provider), then clears only the targets captured by
+  that follow-up.
 - `CACHE-013`: An identical cross-process bypass accepts a qualifying
   generation after lock recheck. Disjoint cross-process provider targets may
   serialize as separate collections; they are never incorrectly treated as
   equivalent or overwritten.
+  Known gap (2026-12-21): the helper reads the cache once, before it
+  collects, and takes `status.lock` only to merge its results. It does not
+  recheck under the lock (`CACHE-009`, `CACHE-013`), so two concurrent helper
+  processes may both collect one provider. Neither overwrites the other's
+  siblings.
 - `CACHE-014`: Provider collection is concurrent with a bounded worker count.
 - `CACHE-015`: Child stdout and stderr have size limits.
 - `CACHE-016`: Timeout terminates and reaps the process.
@@ -213,9 +220,10 @@ The normalized cache has one closed document:
 fields. Provider keys are closed IDs. A single-provider write merges only that
 provider under the exclusive lock, increments `revision`, and preserves all
 siblings byte-for-byte at the semantic value level. Cache expiry is
-`now >= expiresAt`. Unknown fields, version mismatch, invalid timestamps,
-invalid provider status, duplicate semantic IDs, or a partial write quarantine
-the entire cache document.
+`now >= expiresAt`. Unknown top-level fields, version mismatch, invalid
+timestamps, invalid provider status, duplicate semantic IDs, or a partial
+write quarantine the entire cache document. Unknown fields inside a provider
+entry are ignored (`CACHE-001A`).
 
 ## Stale behavior
 
@@ -296,6 +304,11 @@ provider settings order and then window order. Each successful dispatch is
 persisted atomically before the next entry, so a later failure does not lose
 earlier acknowledgements. Recovery/rearm transitions that require no message
 are persisted under the same lock.
+
+Known gap (2026-12-21): the implementation takes `notification.lock` for each
+atomic save, not for the whole evaluation, so two concurrent evaluations could
+send the same alert. `Service.qml` is the only caller that requests
+evaluation and runs one status helper at a time (`ARCH-013`).
 
 The state document is closed and sorted by provider/window:
 

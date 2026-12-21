@@ -2,8 +2,8 @@
 
 ## Users
 
-Omarchy Quattro users who work with Claude, Codex, Grok, or Antigravity and need a
-reliable glanceable answer to:
+Omarchy Quattro users who work with Claude, Codex, Grok, or Antigravity and
+need a reliable glanceable answer to:
 
 - How much percentage quota remains?
 - When does the relevant window reset?
@@ -15,14 +15,13 @@ reliable glanceable answer to:
 Agent Bar is a Quickshell plugin, not a general terminal application. The bar
 provides the glanceable state. The popup lists enabled providers in the
 left sidebar and shows the selected provider's quota windows, resets,
-and actions. It also provides Settings, an update check, and uninstall without requiring
-the user to learn a CLI: Settings About checks for updates and, when one is
-available, offers `Update to <version>`. After one confirmation the plugin
-runs the Omarchy plugin manager and then offers `Restart shell`. The
-terminal fallback
+and actions. It also provides Settings, updates, and uninstall without
+requiring the user to learn a CLI: Settings About checks for updates and,
+when one is available, offers `Update to <version>`. After one confirmation
+the plugin runs the Omarchy plugin manager and then offers `Restart shell`.
+The terminal fallback
 (`omarchy plugin update othavi0.agent-bar --yes && omarchy-restart-shell`)
-stays visible. The uninstall
-button delegates to the Omarchy plugin manager (`omarchy plugin remove`),
+stays visible. The uninstall button delegates to the Omarchy plugin manager (`omarchy plugin remove`),
 which owns the actual mutation.
 
 Success means:
@@ -64,8 +63,8 @@ Included:
 - Typed missing/auth/network/rate/provider states.
 - Provider login delegation through the official CLI.
 - Provider enablement/order, used/remaining, interval, and notifications.
-- Plugin update check (install command shown for the user to run) and
-  uninstall delegated to the Omarchy plugin manager.
+- Plugin update check, and update and uninstall delegated to the Omarchy
+  plugin manager after confirmation.
 
 Removed:
 

@@ -28,9 +28,11 @@ omarchy bar move othavi0.agent-bar --section center
 ## What you see
 
 Each chip shows used or remaining percentage, whichever you pick in
-Settings. Select a provider in the sidebar to see its plan, usage bars,
-percentages and reset countdowns. Use the up and down arrows to switch
-providers while the sidebar has keyboard focus. The footer has `Refresh` and `Settings` buttons.
+Settings. Clicking a chip opens that provider. The sidebar lists the other
+enabled providers, and the panel beside it shows the plan, usage bars,
+percentages, and reset countdowns of the selected one. The up and down
+arrows switch providers while the sidebar has keyboard focus. The footer
+has `Refresh` and `Settings` buttons.
 
 ![Claude popup with session, weekly, and model windows](docs/images/popup-claude.png)
 
@@ -54,21 +56,29 @@ refreshes the provider.
 | Middle click | Refresh all providers now |
 | Right click | Open Settings |
 
+With every provider turned off, the bar keeps a settings button so you can
+turn one back on.
+
 Agent Bar reads the local data your provider CLIs already keep. It does
 not install CLIs, touch credentials, or show money.
 
 ## Settings
 
-Right click any chip to enable, disable, and reorder providers, switch
-between used and remaining, set the refresh interval (60 seconds by
-default), and toggle notifications. The file is
+Right click any chip to open Settings:
+
+- **Providers** turns each provider on or off and sets the order.
+- **General** switches between used and remaining, sets the refresh interval
+  (60 seconds by default), and turns notifications on or off.
+- **About** holds updates and uninstall.
+
+Edits apply when you click `Save changes`. The file is
 `~/.config/agent-bar/settings.json`.
 
 ## Update
 
-Settings tells you when a new version is out. Click
-`Update to <version>` and confirm. The update runs in the background and
-the bar keeps working. When the new version is installed, the popup shows
+In Settings, open About and click `Check for updates`. When a new version
+is out, click `Update to <version>` and confirm. The update runs in the
+background and the bar keeps working. When the new version is installed, the popup shows
 `Restart shell`; click it to load the new version.
 
 You can also update from a terminal:
@@ -94,7 +104,7 @@ the reinstall.
 omarchy plugin remove othavi0.agent-bar
 ```
 
-Settings also has a Remove button.
+The About section of Settings also has an `Uninstall Agent Bar` button.
 
 > [!IMPORTANT]
 > **Agent Bar installs an update only when you click it.** It never

@@ -8,7 +8,7 @@ documentation.
 ## Adapter
 
 Implement the two required methods; `discover` and `login_command` have
-catalog-driven default bodies that none of the five shipped adapters
+catalog-driven default bodies that none of the four shipped adapters
 override:
 
 ```rust
@@ -39,8 +39,8 @@ pub trait ProviderAdapter: Send + Sync {
 the real bodies live in `src/providers/adapter.rs` and stay out of the
 doc.)
 
-`CollectionContext` provides narrow process, HTTP, filesystem, clock, and
-redaction capabilities. Do not force HTTP/filesystem/composite providers into a
+`CollectionContext` provides narrow environment, process, HTTP, filesystem,
+and clock capabilities. Do not force HTTP/filesystem/composite providers into a
 fake command abstraction.
 
 ## Catalog entry
@@ -138,7 +138,8 @@ provider_error
 
 Temporary failure with last good data becomes `stale` at the coordinator.
 Failure rows are cached only for stale retention; they are never served fresh,
-so the next automatic collection retries live.
+except a `rate_limited` row until its `Retry-After` instant, so the next
+automatic collection retries live.
 
 Messages are safe English copy. Control flow never uses regex over a
 human message. The one allowed exception is an explicit, allowlisted
@@ -186,8 +187,9 @@ Tests use fake process/HTTP/filesystem data only.
 - Add the approved provider icon. Monochrome marks must be a
   white-on-transparency mask (mark-grade artwork, not a filled app icon);
   the runtime tints them to the theme foreground at render time.
-- Verify chip, tooltip, popup group (notes, actions, every window), every state,
-  keyboard order, and accessibility label.
+- Verify the chip, the sidebar entry (with a name and icon-only), the
+  provider detail (notes, actions, every window), every state, keyboard
+  order, and accessibility label.
 - Add light/dark deterministic screenshots.
 - Do not add provider-specific parsing or arbitrary fields to QML.
 

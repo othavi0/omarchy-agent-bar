@@ -86,13 +86,19 @@ src/
 │   ├── collect.rs
 │   ├── coordinator.rs
 │   └── human.rs
+├── bin/
+│   └── agent-bar-bundle.rs
 ├── providers/
 │   ├── mod.rs
+│   ├── adapter.rs
+│   ├── adapters.rs
 │   ├── catalog.rs
+│   ├── codex_app_server.rs
+│   ├── http.rs
 │   ├── process.rs
-│   ├── claude.rs
-│   ├── codex/
-│   └── grok.rs
+│   ├── reset.rs
+│   ├── retry.rs
+│   └── v2_map.rs
 ├── settings/
 │   ├── mod.rs
 │   ├── schema.rs
@@ -110,11 +116,16 @@ src/
 │   ├── paths.rs
 │   ├── bundle.rs
 │   ├── omarchy.rs
-│   └── maintenance.rs
+│   ├── maintenance.rs
+│   ├── update_apply.rs
+│   └── update_state.rs
 └── support/
     ├── atomic_file.rs
     ├── clock.rs
+    ├── countdown.rs
     ├── fs.rs
+    ├── maintenance_gate.rs
+    ├── mod.rs
     └── redact.rs
 ```
 
@@ -130,22 +141,27 @@ Public module responsibilities:
   helper processes.
 - `notifications`: decide threshold transitions and persist deduplication
   state; it does not render UI.
-- `plugin`: own Omarchy paths, bundle receipts, update check, and uninstall.
+- `plugin`: own Omarchy paths, bundle receipts, update, and uninstall.
 - `support`: narrow primitives shared by the modules above.
 
 ## Provider adapter interface
 
-The implementation plan must define this interface before migrating provider
-code:
+Every provider implements this interface:
 
 ```rust
 pub trait ProviderAdapter: Send + Sync {
     fn descriptor(&self) -> &'static ProviderDescriptor;
-    fn discover(&self, env: &ExecutionEnvironment) -> Discovery;
-    fn login_command(&self, discovery: &Discovery) -> Result<ProcessSpec>;
+    fn discover(
+        &self,
+        env: &ExecutionEnvironment,
+    ) -> Result<Discovery, CatalogError>;
+    fn login_command(
+        &self,
+        discovery: &Discovery,
+    ) -> Result<ProcessSpec, LoginError>;
     fn collect<'a>(
         &'a self,
-        context: &'a CollectionContext,
+        context: &'a CollectionContext<'a>,
         discovery: &'a Discovery,
     ) -> BoxFuture<'a, ProviderResult>;
 }
@@ -155,8 +171,8 @@ pub trait ProviderAdapter: Send + Sync {
 `Discovery` separately reports collection availability and login-command
 availability. A provider may collect without an installed login CLI; this must
 not become `cli_missing`.
-`CollectionContext` exposes narrow process, HTTP, filesystem, clock, and
-redaction capabilities. This supports Claude HTTP collection, Grok HTTP billing
+`CollectionContext` exposes narrow environment, process, HTTP, filesystem,
+and clock capabilities. This supports Claude HTTP collection, Grok HTTP billing
 collection (with one headless `grok models` run to renew an expired token),
 Codex app-server-only collection, and Antigravity process collection
 without forcing them into a fake command abstraction.
@@ -207,7 +223,7 @@ Locked collection policy:
 | ID | Source order | Normalized window IDs | TTL | Timeout | Retry |
 | --- | --- | --- | --- | --- | --- |
 | `claude` | `$HOME/.claude/.credentials.json`, then a resolved `claude --version` probe (best-effort; its result only gates the two client-identity headers below), then authenticated `GET https://api.anthropic.com/api/oauth/usage?at_wall=1&skip_spend=1` with `User-Agent: claude-cli/<version> (external, cli)` and `x-app: cli` added only when the version parsed | `session`, `weekly`, then provider-scoped `weekly-model:<sanitized-id>`; `cedar_ember`/`juniper_tide` map into `resets`, never `windows` | 300 s | 10 s | one network/timeout retry |
-| `codex` | resolved `codex app-server` JSON-RPC `rateLimits/read` | `session`, `weekly`, then `other:<duration-minutes>:<ordinal>` | 90 s | 10 s | one app-server timeout retry |
+| `codex` | resolved `codex app-server` JSON-RPC `account/rateLimits/read` | `session`, `weekly`, then `other:<duration-minutes>:<ordinal>` | 90 s | 10 s | one app-server timeout retry |
 | `grok` | `$GROK_HOME/auth.json` (when its `expires_at` is at most 60 s in the future and the `grok` executable was discovered, one argv-only `grok models` run with the catalog timeout, `NO_COLOR=1`, `TERM=dumb`, output ignored, then `auth.json` re-read; a token still expired is a retryable `unauthenticated` so the prior reading is retained as `stale`; a file the CLI cleared is a non-retryable `unauthenticated`; a torn document is retryable; a file that cannot be read is a non-retryable `provider_error`), then authenticated GET `https://cli-chat-proxy.grok.com/v1/billing?format=credits` (literal; headers Authorization Bearer + x-grok-client-mode); when that payload has no `creditUsagePercent`, the highest finite `productUsage[].usagePercent` becomes that same window, and otherwise one GET `https://cli-chat-proxy.grok.com/v1/billing` (same headers) whose `used / monthlyLimit` ratio becomes `monthly` (amounts discarded); its HTTP failures are the same typed results as the first request so stale retention applies, and a 2xx body without a ratio keeps the credits reading; a ready row that already has windows stays stale when a later ready row has none | `weekly` (credits) or `monthly` (limit ratio), or no windows when the plan publishes neither | 90 s | 10 s | one network/timeout retry per request |
 | `antigravity` | resolved `agy --version` (requires 1.1.11 or newer, because older builds send `/usage` to the model as a prompt) then `agy --print /usage --output-format json` with `NO_COLOR=1`, `TERM=dumb`; windows come from the `gemini-weekly`, `gemini-5h`, `3p-weekly`, `3p-5h`, and `gemini-argon-wtu-weekly` bucket ids in that order, labelled with their family and duration (`Gemini · 7d`, `Claude/GPT · 5h`, `Argon · 7d`); any other bucket id is ignored; a bucket with a remaining fraction of 1 or more carries no reset, because no window is running | `gemini-weekly`, `gemini-5h`, `3p-weekly`, `3p-5h`, `gemini-argon-wtu-weekly` | 90 s | 10 s | none |
 
@@ -218,13 +234,12 @@ JSON output through the same process-collection and normalization path any
 CLI-scraping provider uses, reads no credential files, and reports no account
 or plan — a connected provider with no plan is a valid, fully rendered state.
 
-Collection concurrency is at most five adapters. Every process stdout, process
-stderr, HTTP response, and individual provider file is capped at 1 MiB before
-parsing. Codex filesystem fallback applies the same 1 MiB per-file limit, does
-not follow links, descends at most eight levels, and visits at most 4096
-directory entries. Codex candidate files sort by mtime descending then raw
-path bytes ascending before taking 256; valid events sort by parsed UTC event
-timestamp descending, then candidate path and line number.
+Requested providers are collected concurrently, at most four at once: one per
+catalog entry. Every process stdout, process stderr, HTTP response, and
+individual provider file is capped at 1 MiB before parsing. Known gap
+(2026-12-21): the provider file reads of Claude and Grok do not apply that
+cap yet. Codex has no filesystem fallback; `codex app-server` is its only
+source.
 
 `GROK_HOME`, when set, must be a nonempty absolute path; an invalid set value
 is a typed provider configuration error. When unset, it resolves to
@@ -237,13 +252,14 @@ result. Authentication, rate-limit, malformed payload, missing source, and
 nonzero usage-command results are never retried. Adapter source fallback is
 not counted as a retry.
 
-Provider labels are fixed English copy: Claude `Session`/`Weekly`, Codex
-`Session`/`Weekly`, Grok `Weekly`/`Monthly`, and Antigravity
+Provider labels are fixed English copy: Claude `5-hour`/`Weekly`, Codex
+`5-hour`/`Weekly`, Grok `Weekly`/`Monthly`, and Antigravity
 `Gemini · 7d`/`Gemini · 5h`/`Claude/GPT · 7d`/`Claude/GPT · 5h`/`Argon · 7d`.
 Dynamic model labels are sanitized plain text. A dynamic Claude model ID is
 lowercased, limited to
-ASCII letters/digits/hyphens, and prefixed with `weekly-model:`; collisions
-receive the deterministic source-order suffix `:2`, `:3`, and so on. Monetary
+ASCII letters/digits/hyphens, and prefixed with `weekly-model:`. From
+the third model window on, its zero-based position is appended (`:2`, `:3`),
+and a window whose ID was already emitted is dropped. Monetary
 Claude extra usage, Codex credits, Grok session counts, raw account
 email, and arbitrary provider extras are discarded before `ProviderResult`.
 
@@ -269,14 +285,14 @@ The table is product data, not an example:
   and returns `ok`; invalid IDs return `unknown`.
 - `ARCH-022`: The locked source order, window IDs, limits, TTL, timeout, and
   retry policy above are literal contract tests.
-- `ARCH-023`: `Service.qml` owns seven distinct process lanes: `status`,
+- `ARCH-023`: `Service.qml` owns nine distinct process lanes: `status`,
   `versionProbe`, `settingsRead`, `settingsBootstrap`, `settingsWrite`,
-  `maintenanceCheck`, and `maintenanceHandoff`. No lane calls `exec()` while
+  `maintenanceCheck`, `maintenanceHandoff`, `update`, and `reset`. No lane calls `exec()` while
   its process is running.
 - `ARCH-024`: Status requests coalesce through the target-aware rules. Settings
   writes serialize. Maintenance handoff blocks new settings writes and polling;
   every already-running helper lane (status, settingsRead, settingsBootstrap,
-  settingsWrite, maintenanceCheck) drains before detached handoff, and each lane
+  settingsWrite, maintenanceCheck, reset) drains before detached handoff, and each lane
   accepts only the result of the run it started, so a killed run cannot
   overwrite a newer request.
   Update/uninstall cannot overlap each other.
@@ -285,10 +301,12 @@ The table is product data, not an example:
   before buffering, and never exposes authorization headers or credential
   values to diagnostics, cache, fixtures, or errors.
 - `ARCH-026`: `$XDG_STATE_HOME/agent-bar/maintenance.lock` is a stable
-  cross-process gate outside quarantined paths. Status and every non-maintenance
-  mutation hold a shared lock; uninstall holds the exclusive lock from final
-  plan recheck through commit or verified rollback. The service stops new work and drains its mutable lanes
-  before maintenance handoff.
+  cross-process gate. Status and every non-maintenance mutation hold a shared
+  lock. `uninstall` holds the exclusive lock through its preflight,
+  confirmation, and the purge of settings and cache, and releases it before
+  it removes the state directory and starts the detached plugin removal.
+  `update run` holds the exclusive lock for its whole run. The service stops
+  new work and drains its mutable lanes before maintenance handoff.
 
 ## Target QML boundaries
 
@@ -307,6 +325,7 @@ The table is product data, not an example:
 ├── CoreView.js
 ├── components/
 │   ├── Tokens.js
+│   ├── ActionButton.qml
 │   ├── ProviderChip.qml
 │   ├── ProviderIcon.qml
 │   ├── UsageMeter.qml
@@ -314,9 +333,13 @@ The table is product data, not an example:
 │   ├── ProviderRow.qml
 │   ├── PopupFooter.qml
 │   ├── StateMessage.qml
+│   ├── RestartBanner.qml
+│   ├── SectionHeader.qml
 │   ├── SettingsProviderRow.qml
+│   ├── SettingsFooter.qml
 │   ├── ConfirmDialog.qml
-│   └── FocusController.qml
+│   ├── FocusController.qml
+│   └── HelperLane.qml
 └── icons/
     ├── claude.png
     ├── codex.png

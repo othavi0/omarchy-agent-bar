@@ -28,7 +28,7 @@
   atomic replacement, permissions, and failure preservation.
 - `TEST-015`: Verify notification escalation, deduplication, persistence,
   recovery, reset, stale suppression, and disabled behavior.
-- `TEST-016`: Verify archive traversal rejection, symlink rejection, and
+- `TEST-016`: Verify bundle path traversal rejection, symlink rejection, and
   uninstall preservation/purge. (Ownership classification, migration
   idempotency, transaction recovery, and update rollback were retired with
   the code that implemented them.)
@@ -62,8 +62,9 @@ Mandatory known-defect regressions:
 - `TEST-025`: Mouse wheel, touchpad-equivalent input, keyboard scroll, bounds,
   content clamping, PageUp/PageDown/Home/End, and scrollbar visibility pass.
 - `TEST-026` (amended 2026-11-01): Tab order, Shift+Tab, Enter, Space,
-  Escape, inert arrows, `j`/`k`, `r`, and `s`, Escape from a field editor,
-  and visible focus pass.
+  Escape, Up/Down in the sidebar (amended 2026-12-14), inert `j`/`k`, `r`,
+  and `s`, Escape from a field editor and from a dialog, and visible focus
+  pass.
 - `TEST-027`: Every interactive control exposes an accessible name, role, and
   action.
 - `TEST-028`: Untrusted strings render as plain text.
@@ -140,7 +141,6 @@ Legitimate v1 contracts are exact and individually allowlisted:
 manifest.json                            Quattro manifest schema 1
 settings.json                            Agent Bar settings schema 1
 bundle.json                              Agent Bar bundle receipt schema 1
-*.metadata.json                          Agent Bar release metadata schema 1
 update check                             Agent Bar update document schema 1
 uninstall confirmation stdin             confirmation schema 1
 ```
@@ -167,6 +167,8 @@ agent-bar-bin           package.metadata.binstall
 packaging/aur           x86_64-unknown-linux-musl cargo-zigbuild
 cargo binstall agent-bar BIN_DIR="$HOME/.local/bin" wire Waybar
 Waybar is Wayland-only
+tar.zst                 releases/download/      agent-bar-maintenance-worker
+RELEASES_API_URL
 ratatui                 crossterm               tui-input
 throbber-widgets-tui    tachyonfx               redb
 postcard

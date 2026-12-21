@@ -170,11 +170,11 @@ the result each one produces in `update status`:
   fast-forward had already happened, the result is `updated` instead.
 - **Lock held** (`locked`): an uninstall or another update held the
   maintenance lock for 60 seconds. Retry once it finishes.
-- **Unit stopped early** (`failed`): systemd stopped the unit at its 180
+- **Unit stopped early** (`failed`): systemd stopped the unit at its 240
   second limit, or it died, before it wrote a result. Read its journal with
   `journalctl --user -u 'agent-bar-update-*'`. The unit logs only
   `agent-bar: update run: <result>`, never plugin-manager output.
-  `already_running` from `update apply` means a run started less than 180
+  `already_running` from `update apply` means a run started less than 240
   seconds ago; wait for `update status` to report it.
 - **Not a git checkout**: a plugin directory installed before the git-based
   distribution has no `.git`. `omarchy plugin update` silently skips it in

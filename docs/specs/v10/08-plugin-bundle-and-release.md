@@ -4,7 +4,8 @@ Amended by git-plugin-distribution (2026-08-05):
 `docs/specs/v10/amendments/2026-08-05-git-plugin-distribution-design.md`. The
 manifest and receipt shapes below carry forward; the release-files,
 update-transaction, and uninstall-transaction sections are replaced by the
-distribution-repository model.
+git-tree model. Since the 2026-08-11 monorepo migration (ADR 0006) this
+repository's root is that tree; there is no separate distribution repository.
 
 Amended by the plugin-ID rename (2026-08-06):
 `docs/specs/v10/amendments/2026-08-06-plugin-id-rename-design.md`. The plugin ID
@@ -14,9 +15,9 @@ approved.
 ## Product artifact
 
 v10 builds one architecture-specific Omarchy plugin bundle. Since
-git-plugin-distribution, the same assembled tree is also the exact
-distribution-repository commit that `omarchy plugin add` clones, so it
-carries its own `README.md`, `LICENSE`, and marketplace `preview.png`:
+git-plugin-distribution, that tree is the repository root that
+`omarchy plugin add` clones, so it carries its own `README.md`, `LICENSE`,
+and marketplace `preview.png`:
 
 ```text
 othavi0.agent-bar/
@@ -44,7 +45,7 @@ othavi0.agent-bar/
 ```
 
 An installed plugin directory additionally contains a `.git/` at its root:
-it is a git checkout of the distribution repository. Bundle tree validation
+it is a git checkout of this repository. Bundle tree validation
 (`BundleValidator::validate_tree`) tolerates a real `.git` directory
 sitting directly at the tree root and does not walk it; a `.git` anywhere
 deeper, or one that is itself a symlink, is not special-cased and still
@@ -170,24 +171,22 @@ Replaces the archive-based "Release files" model. There is no `.tar.zst`
 archive, checksum sidecar, or release-metadata JSON; the distribution
 artifact is a plain git tree.
 
-`othavi0/omarchy-agent-bar` holds exactly one root layout: the assembled
-tree above (`manifest.json`, `bundle.json`, QML/icons/scripts/`bin/`,
-`README.md`, `LICENSE`, `preview.png`) plus its own `.git/`. CI
-(`.github/workflows/auto-release.yml`) is the sole writer: it clones the
-repository, replaces every tracked path except `.git`, commits
-`release: vX.Y.Z (agent-bar@<source-commit>)`, and pushes to `master` with a
-dedicated SSH deploy key scoped to that repository only. The repository's
+The root of `othavi0/omarchy-agent-bar` is the plugin tree above, beside the
+Rust source, tests, and docs that build it. CI
+(`.github/workflows/auto-release.yml`) checks out this repository, stamps
+`bin/agent-bar`, `bundle.json`, and the version into the root, commits
+`release: vX.Y.Z`, and pushes that commit and its tag atomically to `master`
+with the workflow's own `github.token`. The repository's
 `master` branch is append-only: the workflow never force-pushes, and branch
 protection denies it independently, because `omarchy plugin update` is a
 fast-forward-only pull for every existing install. A rewritten history
 breaks the update check for all of them with no remote-side recovery.
 
-- `BUNDLE-008`: The pushed tree contains exactly one `othavi0.agent-bar`
-  worth of content at the distribution repository root (plus that
-  repository's own `.git/`).
-- `BUNDLE-009`: It contains no Rust source, tests, target directory,
-  credentials, local config, or development fixtures from the product
-  repository.
+- `BUNDLE-008` (amended 2026-08-11): The repository root is the one
+  `othavi0.agent-bar` plugin tree.
+- `BUNDLE-009` (amended 2026-08-11): The `bundle.json` inventory lists no
+  Rust source, tests, target directory, credentials, local config, or
+  development fixtures, although the repository also tracks source and tests.
 - `BUNDLE-010`: File modes are deterministic; the Rust and terminal helpers
   are executable and other files are not. Git preserves the executable bit
   across the clone/fast-forward.
@@ -199,7 +198,7 @@ breaks the update check for all of them with no remote-side recovery.
   `claude.png`, `codex.png`, `grok.svg`, and `antigravity.png`.
 - `BUNDLE-012B`: **Retired.** There is no separate release-metadata document;
   `bundle.json` (above) is the only discovery document, fetched directly
-  from the distribution repository over HTTPS.
+  from this repository's `master` over HTTPS.
 
 The tracked English release-notes source is
 `docs/releases/10.0.0.md`. The internal builder command is exactly:
@@ -264,7 +263,7 @@ agent-bar update
 agent-bar update check
 agent-bar update apply
 agent-bar update status
-agent-bar update run
+agent-bar update run <txid>
 ```
 
 - `BUNDLE-020` (amended 2026-09-22): Bare `update` has no interactive flow.
@@ -282,17 +281,15 @@ agent-bar update run
 - `BUNDLE-022`: **Retired**, removed by the 2026-09-14 amendment. The
   2026-09-22 `update apply` is specified by `CLI-029`..`CLI-029C`, not by
   this requirement.
-- `BUNDLE-023`: **Retired**, removed by the 2026-09-14 amendment. There is
-  no apply state left for the Settings UI to trigger; check is the only
-  state, and its result shows the version, the release notes link, the
-  marketplace page link, and the command the user runs themself.
-- `BUNDLE-024`: `update check` reads only the distribution repository's own
+- `BUNDLE-023`: **Retired**, removed by the 2026-09-14 amendment. The
+  Settings update flow is specified by `UX-042` and `UX-043`.
+- `BUNDLE-024`: `update check` reads only this repository's own
   `bundle.json`, fetched directly from
   `https://raw.githubusercontent.com/othavi0/omarchy-agent-bar/master/bundle.json`.
-- `BUNDLE-025`: **Retired**, removed by the 2026-09-14 amendment. There is
-  nothing left in the plugin that downloads, extracts, or executes an
-  update; the git fast-forward and validation happen only when the user
-  runs `omarchy plugin update` themself.
+- `BUNDLE-025`: **Retired**, removed by the 2026-09-14 amendment. The plugin
+  downloads and extracts nothing; the git fast-forward and its validation
+  belong to `omarchy plugin update`, whether `update run` or the user starts
+  it.
 
 The exact successful `update check` response is:
 
@@ -335,7 +332,7 @@ directory: `omarchy plugin update` can only fast-forward a git-managed
 install, so a pre-conversion (tarball-installed) tree must be reinstalled
 through `omarchy plugin add` instead of updated in place. The receipt is
 still fetched and validated for its own sake in that case, so a malformed
-or unreachable distribution repository is still a command error.
+or unreachable repository is still a command error.
 
 Omarchy contract `1` means all of these are required:
 
@@ -351,8 +348,9 @@ Omarchy contract `1` means all of these are required:
 
 `uninstall` preflight requires resolvable absolute paths for `omarchy` and
 `systemd-run` before consuming any confirmation or purging any state.
-`update` has no preflight, because `update check` only reads a receipt over
-HTTPS and there is no destructive step to fail closed before.
+`update apply` resolves the same two after its confirmation and before it
+writes its marker. `update check` has no preflight: it only reads a receipt
+over HTTPS.
 
 ## Update transaction
 
@@ -365,28 +363,29 @@ git-plugin-distribution, the `update apply`/`update run` detached-unit
 handoff to `omarchy plugin update othavi0.agent-bar --yes`. The 2026-09-14
 amendment
 (`docs/specs/v10/amendments/2026-09-14-remove-update-execution-design.md`)
-removes that handoff too: the plugin performs no update transaction of any
-kind. `update check` is the entire update surface; see MIG-021.
+removed that handoff too, and the 2026-09-22 detached update run
+(`docs/specs/v10/amendments/2026-09-22-update-apply-detached-design.md`)
+brought it back in a new form. `CLI-029` to `CLI-029C` are the current
+contract; the entries below say what became of each old requirement.
 
 - `BUNDLE-026`: **Retired**, removed by the 2026-09-14 amendment. There is
-  no download/stage plan to build, because the plugin no longer invokes
-  `omarchy plugin update` at all.
+  no download/stage plan to build: `omarchy plugin update` owns the fetch.
 - `BUNDLE-027`: Validation (manifest ID, schema, entry points, no symlinks,
   `barWidget.defaultSection`) still runs as `omarchy-plugin-validate` inside
   `omarchy plugin update`, after the fast-forward and before it is kept,
-  when the user runs that command themself.
+  whoever starts that command.
 - `BUNDLE-028`–`BUNDLE-029`: **Retired.** There is no separate
   downgrade/modified-directory policy in Agent Bar: `omarchy plugin update`
-  always fast-forwards to the distribution repository's current `master`,
+  always fast-forwards to this repository's current `master`,
   and refuses a plugin directory with local modifications outright (a
   non-fast-forward `git merge`) rather than negotiating around them.
-- `BUNDLE-030`: **Retired**, removed by the 2026-09-14 amendment. Agent Bar
-  has no part in `omarchy plugin update` any more, not even holding the
-  maintenance lock; the command runs entirely outside the plugin, at the
-  user's own terminal.
+- `BUNDLE-030`: **Retired**, removed by the 2026-09-14 amendment. Since
+  2026-09-22 `update run` holds the exclusive maintenance lock around
+  `omarchy plugin update` (`CLI-029C`); a run the user starts in a terminal
+  takes no Agent Bar lock.
 - `BUNDLE-031`: A failed validation restores the previous complete bundle
-  via `git reset --hard ORIG_HEAD`, run by `omarchy plugin update` itself
-  when the user runs it.
+  via `git reset --hard ORIG_HEAD`, run by `omarchy plugin update`
+  itself.
 - `BUNDLE-032`: **Retired.** There is no directory exchange; the update is a
   git working-tree fast-forward in place.
 - `BUNDLE-032A`–`BUNDLE-032K`: **Retired.** The copied-worker, transient-unit
@@ -403,7 +402,7 @@ kind. `update check` is the entire update surface; see MIG-021.
   accepted the unit, so the operation outlives the shell process that
   started it. `MIG-022`–`MIG-026` are the current contract. The
   2026-09-22 detached update run adds a second one,
-  `agent-bar-update-<txid>` with `RuntimeMaxSec=180`, which runs
+  `agent-bar-update-<txid>` with `RuntimeMaxSec=240`, which runs
   `update run` so the update outlives the plugin reload its own
   fast-forward causes (`CLI-029A`..`CLI-029C`).
 

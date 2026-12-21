@@ -21,7 +21,7 @@ and behavior disagree.
 - Provider operational failures are typed data, not process failures.
 - QML never parses raw provider output or human error messages.
 - Render external strings as plain text.
-- Settings reads never write. Explicit apply/migration uses lock and atomic
+- Settings reads never write. Explicit apply uses lock and atomic
   replacement.
 - Do not install provider CLIs or handle credentials.
 - Do not edit `/usr/share/omarchy`.
@@ -39,7 +39,7 @@ v10 includes:
 - One shared Quickshell service and monitor-local bar widgets.
 - Consolidated popup, Settings, login delegation, update, and uninstall
   delegated to the Omarchy plugin manager.
-- Typed status JSON, cache, notifications, settings migration, and backup.
+- Typed status JSON, cache, notifications, and settings.
 
 v10 removes:
 

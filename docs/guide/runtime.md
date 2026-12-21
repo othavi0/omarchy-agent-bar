@@ -84,8 +84,9 @@ on a timer. A document written through 11.0.2 that still carries
 `notifications.reminderMinutes` is tolerated on read and dropped on the next
 write.
 
-Unknown keys and invalid/duplicate/missing providers are rejected. Reads never
-rewrite. Applies validate before lock and atomic replacement. File mode is
+Unknown keys and invalid or duplicate providers are rejected. `config apply`
+also rejects a missing provider; a read fills one that was added after v10
+shipped from the catalog, in memory only. Reads never rewrite. Applies validate before lock and atomic replacement. File mode is
 `0600`.
 
 While maintenance holds the exclusive lock, apply validates first and then
@@ -107,7 +108,8 @@ last good data as stale.
 
 Per-provider cache TTLs are fixed in the catalog: Claude 300 seconds;
 Codex, Grok, and Antigravity 90 seconds each. Only `ready` and `stale`
-rows are served from cache. A failure row with no last good data is
+rows, and a `rate_limited` row until its `Retry-After` instant, are served
+from cache. Any other failure row with no last good data is
 re-collected on the next poll, so on a fresh install or after the cache is
 cleared a transient failure is visible for at most one refresh interval. When
 last good data exists, the retained `stale` reading is served for the
