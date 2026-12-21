@@ -3,28 +3,11 @@ import QtTest
 import "../../CoreMaintenance.js" as Core
 import "ViewHarness.js" as ViewHarness
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarMaintenance"
   when: windowShown
   visible: true
-
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
-  }
 
   function test_login_detached_argv() {
     var argv = Core.loginDetachedArgv("/home/u/.config/omarchy/plugins/othavi0.agent-bar", "claude")
@@ -442,7 +425,7 @@ TestCase {
       ["failed at startup", Core.maintenanceUiFromUpdateResult(idle, outcome("failed", "10.3.1")), "- - - on -"]
     ]
     for (var i = 0; i < table.length; i++) {
-      var view = ViewHarness.createView(repoRoot, "MaintenanceView.qml", testCase, testCase,
+      var view = ViewHarness.createReal(repoRoot, "MaintenanceView.qml", testCase, testCase,
                                         { width: 480, agentService: fakeService(table[i][1]) })
       compare(viewState(view), table[i][2], table[i][0])
       view.destroy()
@@ -457,7 +440,7 @@ TestCase {
       ["restart_required", failedUi("updated"), ["Restart shell", "Later", "Uninstall Agent Bar"]]
     ]
     for (var i = 0; i < table.length; i++) {
-      var view = ViewHarness.createView(repoRoot, "MaintenanceView.qml", testCase, testCase,
+      var view = ViewHarness.createReal(repoRoot, "MaintenanceView.qml", testCase, testCase,
                                         { width: 480, agentService: fakeService(table[i][1]) })
       verify(typeof view.collectFocusTargets === "function", "MaintenanceView collects focus targets")
       var names = view.collectFocusTargets().map(function (t) { return String(t.Accessible.name) })
@@ -479,7 +462,7 @@ TestCase {
       + 'function confirmUpdate() { note("confirmUpdate") } '
       + 'function closeUpdateConfirm() { note("closeUpdateConfirm") } }', testCase)
     svc.maintenanceUi = Core.maintenanceUiOpenUpdateConfirm(failedUi("fetch_failed"))
-    var view = ViewHarness.createView(repoRoot, "MaintenanceView.qml", testCase, testCase,
+    var view = ViewHarness.createReal(repoRoot, "MaintenanceView.qml", testCase, testCase,
                                       { width: 480, agentService: svc })
     ViewHarness.buttonsWithText(view, ["Update to 10.4.0"])[0].clicked()
     ViewHarness.buttonsWithText(view, ["Check for updates"])[0].clicked()

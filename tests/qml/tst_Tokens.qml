@@ -2,26 +2,10 @@ import QtQuick
 import QtTest
 import "../../components/Tokens.js" as Tokens
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarTokens"
   when: windowShown
-
-  property string repoRoot: {
-    var path = String(Qt.resolvedUrl(".")).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
-  }
 
   function tokenScannedFiles() {
     return [

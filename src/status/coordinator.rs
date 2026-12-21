@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::cache::{entry_from_status, CacheCoordinator, CachePaths, CacheStore, CachedProvider};
-use crate::cli::{CacheMode, NotificationMode, ProviderId, StatusFormat};
+use crate::cli::{CacheMode, NotificationMode, ProviderId, StatusOptions};
 use crate::notifications::{
     NotificationEvaluator, NotificationPaths, NotificationStateStore, NotifySendDispatcher,
 };
@@ -20,25 +20,6 @@ use crate::status::schema::{
 };
 use crate::support::{Clock, FileSystem, RealFileSystem, SharedMaintenanceGate, SystemClock};
 use time::OffsetDateTime;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CollectRequest {
-    pub format: StatusFormat,
-    pub provider: Option<ProviderId>,
-    pub cache: CacheMode,
-    pub notifications: NotificationMode,
-}
-
-impl Default for CollectRequest {
-    fn default() -> Self {
-        Self {
-            format: StatusFormat::Human,
-            provider: None,
-            cache: CacheMode::Use,
-            notifications: NotificationMode::Skip,
-        }
-    }
-}
 
 pub struct StatusCoordinator<C, F, P, H>
 where
@@ -102,7 +83,7 @@ where
 {
     pub async fn collect(
         &self,
-        request: CollectRequest,
+        request: StatusOptions,
     ) -> Result<StatusEnvelope, StatusCoordError> {
         let requested_at = self.clock.now_utc();
         let settings = self
@@ -374,37 +355,17 @@ mod tests {
     use super::*;
     use crate::cache::entry_from_status;
     use crate::cache::schema::CacheDocument;
+    use crate::cli::StatusFormat;
     use crate::providers::adapter::{BoxFuture, HttpError, HttpResponse};
+    use crate::providers::adapters::MapFileSystem;
     use crate::providers::process::{ProcessError, ProcessOutput};
     use crate::settings::schema::Settings as SettingsDocument;
     use crate::status::schema::{DataSource, ProviderAction, ProviderError, UsageWindow};
     use crate::support::maintenance_gate::MaintenanceGate;
+    use crate::support::FixedClock;
     use std::path::Path;
-    use std::sync::Mutex;
     use time::macros::datetime;
     use time::OffsetDateTime;
-
-    struct FixedClock(OffsetDateTime);
-    impl Clock for FixedClock {
-        fn now_utc(&self) -> OffsetDateTime {
-            self.0
-        }
-    }
-
-    #[derive(Default)]
-    struct MapFs {
-        files: Mutex<std::collections::HashMap<PathBuf, Vec<u8>>>,
-    }
-    impl FileSystem for MapFs {
-        fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
-            self.files
-                .lock()
-                .unwrap()
-                .get(path)
-                .cloned()
-                .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "missing"))
-        }
-    }
 
     struct NoopProcess;
     impl ProcessRunner for NoopProcess {
@@ -484,7 +445,7 @@ mod tests {
     fn coord_at(
         dir: &Path,
         now: OffsetDateTime,
-    ) -> StatusCoordinator<FixedClock, MapFs, NoopProcess, NoopHttp> {
+    ) -> StatusCoordinator<FixedClock, MapFileSystem, NoopProcess, NoopHttp> {
         coord_with_http(dir, now, NoopHttp)
     }
 
@@ -492,13 +453,13 @@ mod tests {
         dir: &Path,
         now: OffsetDateTime,
         http: H,
-    ) -> StatusCoordinator<FixedClock, MapFs, NoopProcess, H> {
+    ) -> StatusCoordinator<FixedClock, MapFileSystem, NoopProcess, H> {
         let gate = Arc::new(MaintenanceGate::open(dir.join("m.lock")).unwrap());
         let settings_store = SettingsStore::new(dir.join("settings.json"), gate.clone());
         settings_store.apply(&SettingsDocument::defaults()).unwrap();
         StatusCoordinator {
             clock: FixedClock(now),
-            fs: MapFs::default(),
+            fs: MapFileSystem::default(),
             process: NoopProcess,
             http,
             env: ExecutionEnvironment {
@@ -575,9 +536,9 @@ mod tests {
         dir: &Path,
         now: OffsetDateTime,
         retry_after: Option<crate::providers::adapter::RetryAfter>,
-    ) -> StatusCoordinator<FixedClock, MapFs, NoopProcess, TooManyRequests> {
-        let coord = coord_with_http(dir, now, TooManyRequests::new(retry_after));
-        coord.fs.files.lock().unwrap().insert(
+    ) -> StatusCoordinator<FixedClock, MapFileSystem, NoopProcess, TooManyRequests> {
+        let mut coord = coord_with_http(dir, now, TooManyRequests::new(retry_after));
+        coord.fs.files.insert(
             dir.join("home/.claude/.credentials.json"),
             br#"{"claudeAiOauth":{"accessToken":"SYNTH_TOKEN_NOT_REAL","expiresAt":4102444800000,"rateLimitTier":"default_claude_max_20x"}}"#.to_vec(),
         );
@@ -585,10 +546,10 @@ mod tests {
     }
 
     async fn poll_claude<H: HttpClient>(
-        coord: &StatusCoordinator<FixedClock, MapFs, NoopProcess, H>,
+        coord: &StatusCoordinator<FixedClock, MapFileSystem, NoopProcess, H>,
     ) -> ProviderStatus {
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Claude),
                 cache: CacheMode::Use,
@@ -707,7 +668,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let coord = coord_at(dir.path(), datetime!(2026-07-26 18:42:00 UTC));
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Grok),
                 cache: CacheMode::Bypass,
@@ -730,7 +691,7 @@ mod tests {
         let before = std::fs::read(&settings_path).unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: None,
                 cache: CacheMode::Bypass,
@@ -755,7 +716,7 @@ mod tests {
     async fn notifications_skip_is_default_and_does_not_require_notify_send() {
         let dir = tempfile::tempdir().unwrap();
         let coord = coord_at(dir.path(), datetime!(2026-07-26 18:42:00 UTC));
-        let req = CollectRequest::default();
+        let req = StatusOptions::default();
         assert_eq!(req.notifications, NotificationMode::Skip);
         let envelope = coord.collect(req).await.unwrap();
         assert!(!envelope.providers().is_empty() || envelope.providers().is_empty());
@@ -775,7 +736,7 @@ mod tests {
             .unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Claude),
                 cache: CacheMode::Use,
@@ -805,7 +766,7 @@ mod tests {
             .unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Claude),
                 cache: CacheMode::Use,
@@ -982,8 +943,8 @@ mod tests {
     async fn expired_grok_token_keeps_cached_reading_as_stale() {
         let dir = tempfile::tempdir().unwrap();
         let now = datetime!(2026-09-04 06:00:00 UTC);
-        let coord = coord_with_http(dir.path(), now, RejectingHttp);
-        coord.fs.files.lock().unwrap().insert(
+        let mut coord = coord_with_http(dir.path(), now, RejectingHttp);
+        coord.fs.files.insert(
             dir.path().join("home").join(".grok").join("auth.json"),
             br#"{"https://auth.x.ai::client":{"key":"SYNTH_GROK_KEY_NOT_REAL","first_name":"Ada","expires_at":"2026-09-04T05:39:31.448014581Z","auth_mode":"oidc"}}"#
                 .to_vec(),
@@ -1007,7 +968,7 @@ mod tests {
             .unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Grok),
                 cache: CacheMode::Bypass,
@@ -1075,7 +1036,7 @@ mod tests {
         assert!(coord.cache_coord.bypass_accepts(ProviderId::Grok, t1));
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Grok),
                 cache: CacheMode::Bypass,
@@ -1122,7 +1083,7 @@ mod tests {
         coord.cache_coord.complete_generation(rev, t1);
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Grok),
                 cache: CacheMode::Bypass,
@@ -1236,9 +1197,7 @@ mod tests {
 
         let coord = StatusCoordinator {
             clock: FixedClock(now),
-            fs: MapFs {
-                files: Mutex::new(files),
-            },
+            fs: MapFileSystem { files },
             process: SleepProcess(std::time::Duration::from_millis(300)),
             http: SleepHttp(std::time::Duration::from_millis(900)),
             env: ExecutionEnvironment {
@@ -1267,7 +1226,7 @@ mod tests {
 
         let start = tokio::time::Instant::now();
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: None,
                 cache: CacheMode::Bypass,
@@ -1303,7 +1262,7 @@ mod tests {
         coord.settings_store.apply(&settings).unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: None,
                 cache: CacheMode::Bypass,

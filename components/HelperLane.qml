@@ -11,7 +11,6 @@ QtObject {
   readonly property bool busy: lane.outstanding
   readonly property bool ready: !lane.outstanding && !lane.process.running
   readonly property bool stalled: lane.stallMark
-  readonly property string stdinText: lane.pendingStdin
 
   signal settled(var outcome)
 

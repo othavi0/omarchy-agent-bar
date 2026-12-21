@@ -4,19 +4,11 @@ import "../../CoreService.js" as Core
 import "../../CoreView.js" as View
 import "ServiceHarness.js" as Harness
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarServiceTimeouts"
   when: windowShown
 
-  property string repoRoot: {
-    var path = String(Qt.resolvedUrl(".")).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
   property string serviceUrl: "file://" + repoRoot + "/Service.qml"
   property var service: null
 
@@ -46,21 +38,6 @@ TestCase {
     })
   }
 
-  function validSettings() {
-    return {
-      schemaVersion: 1,
-      providers: [
-        { id: "claude", enabled: true },
-        { id: "codex", enabled: true },
-        { id: "grok", enabled: false },
-        { id: "antigravity", enabled: false }
-      ],
-      display: { metric: "remaining" },
-      refreshIntervalSeconds: 60,
-      notifications: { enabled: true }
-    }
-  }
-
   function test_settings_read_timeout_fails_load() {
     var s = createService()
     s.openSettings("monitor-a")
@@ -78,7 +55,7 @@ TestCase {
     var s = createService()
     finishLane(s, "settingsBootstrap", 1)
     s.openSettings("monitor-a")
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     s.setDisplayMetric("used")
     verify(s.saveSettings())
     compare(s.settingsState.phase, "saving")
@@ -90,7 +67,7 @@ TestCase {
     var s = createService()
     finishLane(s, "settingsBootstrap", 1)
     s.openSettings("monitor-a")
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     compare(s.appliedSettings.display.metric, "remaining")
     s.setDisplayMetric("used")
     verify(s.saveSettings())
@@ -140,12 +117,12 @@ TestCase {
     s.kickSettingsBootstrap()
     compare(s.lanes.settingsBootstrap.busy, false)
 
-    finishLane(s, "settingsBootstrap", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsBootstrap", 0, JSON.stringify(Harness.validSettings()))
     compare(s.appliedSettings, null)
 
     s.kickSettingsBootstrap()
     compare(s.lanes.settingsBootstrap.busy, true)
-    finishLane(s, "settingsBootstrap", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsBootstrap", 0, JSON.stringify(Harness.validSettings()))
     verify(s.appliedSettings !== null)
   }
 
@@ -225,7 +202,7 @@ TestCase {
   }
 
   function bootstrapSettings(s) {
-    finishLane(s, "settingsBootstrap", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsBootstrap", 0, JSON.stringify(Harness.validSettings()))
     verify(s.appliedSettings !== null)
   }
 
@@ -320,10 +297,7 @@ TestCase {
   // blocked). updates.automatic still reads as a tolerated legacy block, but
   // nothing in the UI writes or offers it back.
   function test_settings_about_tab_has_no_updates_section() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/MaintenanceView.qml", false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = read("MaintenanceView.qml")
     var updatesHeader = 'text: "' + "Update" + "s" + '"'
     var autoUpdateCopy = "Update" + " automatically"
     verify(src.indexOf(updatesHeader) < 0, "Updates section header must be gone")
@@ -419,7 +393,7 @@ TestCase {
     var s = createService()
     finishLane(s, "settingsBootstrap", 1)
     s.openSettings("monitor-a")
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     s.setDisplayMetric("used")
     s.pendingMaintenanceIntention = ({ kind: "uninstall", purge: false })
     s.beginMaintenanceHandoff()
@@ -444,7 +418,7 @@ TestCase {
     compare(s.settingsState.generation, generation)
     compare(s.lanes.settingsRead.runId, 1, "reopening never starts a second read")
 
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     compare(s.settingsState.phase, "clean")
     compare(s.settingsDraft.display.metric, "remaining")
   }
@@ -457,7 +431,7 @@ TestCase {
     s.setDisplayMetric("used")
     compare(s.settingsDraft, null)
 
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
 
     compare(s.settingsState.phase, "clean")
     compare(s.settingsLocked(), false)
@@ -467,7 +441,7 @@ TestCase {
     var s = createService()
     finishLane(s, "settingsBootstrap", 1)
     s.openSettings("monitor-a")
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     s.setNotificationsEnabled(false)
     verify(s.saveSettings())
     var canonical = JSON.parse(s.pendingSettingsPayload)
@@ -485,7 +459,7 @@ TestCase {
     var s = createService()
     finishLane(s, "settingsBootstrap", 1)
     s.openSettings("monitor-a")
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     s.setDisplayMetric("used")
     verify(s.saveSettings())
     var generation = s.settingsState.generation
@@ -501,7 +475,7 @@ TestCase {
     var s = createService()
     finishLane(s, "settingsBootstrap", 1)
     s.openSettings("monitor-a")
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     s.setRefreshInterval(120)
     verify(s.saveSettings())
     compare(s.settingsSaveCount, 1)
@@ -516,7 +490,7 @@ TestCase {
     var s = createService()
     finishLane(s, "settingsBootstrap", 1)
     s.openSettings("monitor-a")
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     s.setDisplayMetric("used")
     s.setRefreshInterval(240)
     verify(s.saveSettings())
@@ -530,12 +504,12 @@ TestCase {
     compare(JSON.parse(s.pendingSettingsPayload).refreshIntervalSeconds, 240)
     compare(s.settingsState.pendingPayload.display.metric, "used")
     compare(s.settingsState.pendingPayload.refreshIntervalSeconds, 240)
-    compare(s.lanes.settingsWrite.stdinText.indexOf('"metric":"used"') >= 0, true)
+    compare(s.lanes.settingsWrite.pendingStdin.indexOf('"metric":"used"') >= 0, true)
   }
 
   function test_visible_providers_derives_from_snapshot_and_updates_on_change() {
     var s = createService()
-    s.appliedSettings = validSettings()
+    s.appliedSettings = Harness.validSettings()
     compare(s.visibleProviders.length, 2)
     compare(s.visibleProviders[0].id, "claude")
     compare(s.visibleProviders[0].state, "loading")
@@ -921,10 +895,7 @@ TestCase {
   }
 
   function test_update_lane_deadline_is_30_seconds() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", serviceUrl, false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = read("Service.qml")
     verify(src.indexOf("property int updateTimeoutMs: 30000") >= 0)
   }
 
@@ -1047,7 +1018,7 @@ TestCase {
     s.openSettings("mon-a")
     compare(s.popupOwner.view, "settings")
     compare(s.lanes.settingsRead.busy, true)
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     s.closePopup("mon-a")
     compare(s.popupOwner, null)
     compare(s.maintenanceUi.phase, "updating")

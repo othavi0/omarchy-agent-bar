@@ -597,16 +597,6 @@ fn humanize_tier(raw: &str) -> String {
     }
 }
 
-#[cfg(test)]
-pub struct FixedClock(pub time::OffsetDateTime);
-
-#[cfg(test)]
-impl crate::support::Clock for FixedClock {
-    fn now_utc(&self) -> time::OffsetDateTime {
-        self.0
-    }
-}
-
 pub struct AntigravityAdapter;
 
 pub static ANTIGRAVITY_ADAPTER: AntigravityAdapter = AntigravityAdapter;
@@ -834,6 +824,7 @@ mod tests {
     use crate::providers::http::ScriptedHttpClient;
     use crate::providers::process::{ProcessError, ProcessOutput, ProcessRunner, ProcessSpec};
     use crate::providers::v2_map::assert_no_money;
+    use crate::support::FixedClock;
     use std::path::Path;
     use std::sync::Mutex;
     use time::macros::datetime;

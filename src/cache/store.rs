@@ -1,6 +1,6 @@
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use fs2::FileExt;
 use time::OffsetDateTime;
@@ -9,6 +9,7 @@ use super::schema::{CacheDocument, CacheSchemaError, CachedProvider};
 use crate::cli::ProviderId;
 use crate::status::schema::ProviderStatus;
 use crate::support::atomic_file::replace_atomically;
+use crate::support::maintenance_gate::create_lock_file;
 use crate::support::maintenance_gate::SharedMaintenanceGate;
 
 /// Cache filesystem + lock paths.
@@ -109,7 +110,7 @@ impl CacheStore {
             .gate
             .try_lock_shared()?
             .ok_or(CacheStoreError::MaintenanceBlocked)?;
-        let file_lock = open_lock(&self.paths.lock)?;
+        let file_lock = create_lock_file(&self.paths.lock)?;
         FileExt::lock_exclusive(&file_lock)?;
         let mut doc = self.load()?;
         for (id, entry) in entries {
@@ -171,18 +172,6 @@ fn strip_legacy_amp_cache_entry(value: &mut serde_json::Value) {
     }
 }
 
-fn open_lock(path: &Path) -> io::Result<fs::File> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-}
-
 /// Build a cache entry from a live provider status and TTL.
 pub fn entry_from_status(
     status: ProviderStatus,
@@ -204,6 +193,7 @@ mod tests {
     use super::*;
     use crate::status::schema::{DataSource, ProviderStatus};
     use crate::support::maintenance_gate::MaintenanceGate;
+    use std::path::Path;
     use std::sync::Arc;
     use time::macros::datetime;
 

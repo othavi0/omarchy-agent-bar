@@ -11,26 +11,17 @@ Item {
   property Item anchorItem: null
   property QtObject bar: null
   property var owner: null
-  property int margin: Style.gapsOut
   property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(280)
   property int contentHeight: Style.space(200)
   property int borderWidth: Math.max(1, Style.space(2))
-  property bool centerOnBar: false
   property bool open: false
   property int gap: Style.gapsOut
   property Item focusTarget: null
   property Component content: null
-  property bool contentRequested: false
-  readonly property Item loadedContent: contentLoader.item
-  readonly property real loadedContentHeight: contentLoader.item ? contentLoader.item.implicitHeight : 0
   readonly property real verticalContentInset: padding * 2 + borderWidth * 2
 
   default property alias contentItem: contentHolder.children
-
-  function ensureContent() {
-    contentRequested = true
-  }
 
   function close() {
     open = false
@@ -60,7 +51,7 @@ Item {
       Loader {
         id: contentLoader
         anchors.fill: parent
-        active: !!root.content && (root.open || root.contentRequested)
+        active: !!root.content && root.open
         sourceComponent: root.content
       }
     }

@@ -3,28 +3,12 @@ import QtTest
 import "../../CoreSettings.js" as Core
 import "../../CoreService.js" as Service
 import "../../CoreView.js" as View
+import "ViewHarness.js" as ViewHarness
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarSettings"
   when: windowShown
-
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
-  }
 
   function test_default_settings_valid() {
     var d = Service.defaultSettings()
@@ -299,7 +283,7 @@ TestCase {
     verify(src.indexOf("credential") < 0 || src.toLowerCase().indexOf("no credential") >= 0)
     verify(src.indexOf("password") < 0)
     verify(src.indexOf("apiKey") < 0)
-    verify(!View.containsMoneyCopy(src))
+    verify(!ViewHarness.containsMoneyCopy(src))
     verify(src.indexOf("Text.RichText") < 0)
     verify(src.indexOf("Bar shows") >= 0)
     verify(src.indexOf("Chip number") < 0)
@@ -355,18 +339,6 @@ TestCase {
     verify(row.indexOf("activeFocusOnTab: !root.locked") >= 0)
     verify(row.indexOf("hasCursor: activeFocus") >= 0)
     verify(row.indexOf("Accessible.onPressAction: focusActivate()") >= 0)
-  }
-
-  function blockEnd(src, start) {
-    var open = src.indexOf("{", start)
-    var depth = 0
-    for (var i = open; i < src.length; i++) {
-      if (src[i] === "{")
-        depth++
-      else if (src[i] === "}" && --depth === 0)
-        return i
-    }
-    return -1
   }
 
   function test_popup_pins_the_settings_footer_outside_the_scroll() {

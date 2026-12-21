@@ -552,7 +552,7 @@ mod tests {
     use super::*;
     use crate::plugin::bundle::{BundleBuilder, BundleValidator};
     use crate::providers::{ProcessError, ProcessOutput};
-    use crate::support::Clock;
+    use crate::support::FixedClock;
     use std::os::unix::fs::PermissionsExt;
     use std::sync::Mutex;
     use tempfile::tempdir;
@@ -607,13 +607,6 @@ mod tests {
                     "scripted release HTTP client exhausted",
                 ))
             })
-        }
-    }
-
-    struct FixedClock(OffsetDateTime);
-    impl Clock for FixedClock {
-        fn now_utc(&self) -> OffsetDateTime {
-            self.0
         }
     }
 

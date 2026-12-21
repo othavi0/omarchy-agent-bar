@@ -2,39 +2,20 @@ import QtQuick
 import QtTest
 import "../../CoreView.js" as Core
 import "../../components/Tokens.js" as Tokens
+import "ViewHarness.js" as ViewHarness
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarProviderStates"
   when: windowShown
 
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
   function loadFixture(name) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/tests/fixtures/status-v2/" + name, false)
-    xhr.send()
-    return JSON.parse(String(xhr.responseText))
+    return JSON.parse(read("tests/fixtures/status-v2/" + name))
   }
 
   function firstProvider(fixtureName) {
     var env = loadFixture(fixtureName)
     return env.providers[0]
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
   }
 
   function test_ready_windows_mode() {
@@ -119,7 +100,7 @@ TestCase {
     verify(msg.length > 0)
     verify(msg.indexOf("<") < 0)
     verify(msg.indexOf("\u001b") < 0)
-    verify(!Core.containsMoneyCopy(msg))
+    verify(!ViewHarness.containsMoneyCopy(msg))
   }
 
   function test_loading_skeleton_mode() {
@@ -147,10 +128,10 @@ TestCase {
   }
 
   function test_money_detector() {
-    verify(Core.containsMoneyCopy("balance $12"))
-    verify(Core.containsMoneyCopy("BRL 10"))
-    verify(Core.containsMoneyCopy("remaining credits"))
-    verify(!Core.containsMoneyCopy("Claude remaining 58%"))
+    verify(ViewHarness.containsMoneyCopy("balance $12"))
+    verify(ViewHarness.containsMoneyCopy("BRL 10"))
+    verify(ViewHarness.containsMoneyCopy("remaining credits"))
+    verify(!ViewHarness.containsMoneyCopy("Claude remaining 58%"))
   }
 
   function test_dispatch_action_kind_mapping() {

@@ -338,9 +338,10 @@ pub async fn claim_claude_reset(ctx: &ResetContext<'_>, reset_id: &str) -> Reset
 mod tests {
     use super::*;
     use crate::providers::adapter::HttpResponse;
-    use crate::providers::adapters::{FixedClock, MapFileSystem};
+    use crate::providers::adapters::MapFileSystem;
     use crate::providers::http::ScriptedHttpClient;
     use crate::providers::process::{ProcessError, ProcessOutput, ProcessSpec};
+    use crate::support::FixedClock;
     use std::sync::Mutex;
     use time::macros::datetime;
 

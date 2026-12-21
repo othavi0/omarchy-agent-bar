@@ -2,27 +2,10 @@ import QtQuick
 import QtTest
 import "../../CoreView.js" as Core
 
-TestCase {
+RepoTestCase {
   name: "AgentBarFormat"
 
   readonly property double nowMs: Date.parse("2026-07-28T15:00:00Z")
-
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
-  }
 
   function test_reset_countdown_under_1h() {
     compare(Core.resetCountdownText("2026-07-28T15:37:00Z", nowMs), "37m")

@@ -9,7 +9,7 @@ import "OverviewFixtures.js" as F
 import "TestPalette.js" as Palette
 import "../../components/Tokens.js" as Tokens
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarPopupReal"
   when: windowShown
@@ -17,14 +17,6 @@ TestCase {
   width: 600
   height: 900
 
-  property string repoRoot: {
-    var path = String(Qt.resolvedUrl(".")).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
   property var service: null
   property var popup: null
   property var extraPopups: []
@@ -770,14 +762,6 @@ TestCase {
     return ViewHarness.findAll(root, function (item) {
       return item.textFormat !== undefined && visibleIn(item, popup) && String(item.text).length > 0
     }).map(function (t) { return String(t.text) })
-  }
-
-  function liveFocusNamesAfterRebuild(expectedFirst) {
-    tryVerify(function () {
-      var names = focusNames()
-      return names.length > 0 && names[0] === expectedFirst
-    }, 1000, "the focus order rebuilt: " + JSON.stringify(focusNames()))
-    return focusNames()
   }
 
   function test_settings_focus_order() {

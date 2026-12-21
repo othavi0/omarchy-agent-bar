@@ -22,14 +22,6 @@ Row {
   function optionValue(o) { return typeof o === "object" ? String(o.value) : String(o) }
   function optionLabel(o) { return typeof o === "object" ? String(o.label || o.value) : String(o) }
 
-  function selectedOptionIndex() {
-    for (var i = 0; i < options.length; i++) {
-      if (optionValue(options[i]) === value)
-        return i
-    }
-    return -1
-  }
-
   function activateFocused() {
     if (cursorIndex >= 0 && cursorIndex < options.length)
       changed(optionValue(options[cursorIndex]))

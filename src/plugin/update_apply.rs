@@ -271,6 +271,7 @@ fn is_release_version(version: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::support::FixedClock;
     use std::path::PathBuf;
     use std::sync::Mutex;
     use tempfile::{tempdir, TempDir};
@@ -349,13 +350,7 @@ mod tests {
         })
     }
 
-    struct FixedClock;
-
-    impl Clock for FixedClock {
-        fn now_utc(&self) -> OffsetDateTime {
-            time::macros::datetime!(2026-09-22 16:40:05 UTC)
-        }
-    }
+    const CLOCK: FixedClock = FixedClock(time::macros::datetime!(2026-09-22 16:40:05 UTC));
 
     const QUICK_WAIT: LockWait = LockWait {
         interval: Duration::from_millis(10),
@@ -382,7 +377,7 @@ mod tests {
     async fn unit_run(runner: &ScriptedRunner, root: &Path) -> UpdateOutcome {
         run_update(
             runner,
-            &FixedClock,
+            &CLOCK,
             &gate_in(root),
             QUICK_WAIT,
             Some("/usr/bin/omarchy"),
@@ -486,7 +481,7 @@ mod tests {
         let runner = ScriptedRunner::new(exited(0, "", ""));
         let outcome = run_update(
             &runner,
-            &FixedClock,
+            &CLOCK,
             &gate_in(root.path()),
             LockWait {
                 interval: Duration::from_millis(20),
@@ -535,7 +530,7 @@ mod tests {
         let root = plugin_root("10.6.1");
         let outcome = run_update(
             &runner,
-            &FixedClock,
+            &CLOCK,
             &gate_in(root.path()),
             QUICK_WAIT,
             None,

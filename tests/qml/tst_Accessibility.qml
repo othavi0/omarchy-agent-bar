@@ -3,27 +3,10 @@ import QtTest
 import "../../CoreView.js" as Core
 import "TestPalette.js" as Palette
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarAccessibility"
   when: windowShown
-
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
-  }
 
   function v10QmlFiles() {
     return [

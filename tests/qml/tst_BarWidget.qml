@@ -4,21 +4,10 @@ import "../../CoreView.js" as Core
 import "../../CoreService.js" as Kernel
 import "../../components/Tokens.js" as Tokens
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarBarWidget"
   when: windowShown
-
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop()
-    parts.pop()
-    return parts.join("/")
-  }
 
   property string widgetUrl: "file://" + repoRoot + "/BarWidget.qml"
   property string chipUrl: "file://" + repoRoot + "/components/ProviderChip.qml"
@@ -50,8 +39,6 @@ TestCase {
     property bool vertical: false
     property int barSize: 28
     property var clickTargets: []
-    property string lastTooltip: ""
-    property var lastTooltipTarget: null
 
     function registerClickTarget(target) {
       var next = clickTargets.slice()
@@ -67,18 +54,6 @@ TestCase {
           next.push(clickTargets[i])
       }
       clickTargets = next
-    }
-
-    function showTooltip(target, text) {
-      lastTooltipTarget = target
-      lastTooltip = String(text || "")
-    }
-
-    function hideTooltip(target) {
-      if (lastTooltipTarget === target) {
-        lastTooltipTarget = null
-        lastTooltip = ""
-      }
     }
   }
 
@@ -158,10 +133,7 @@ TestCase {
   }
 
   function test_bar_widget_source_uses_serviceFor() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", widgetUrl, false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = sourceAt(widgetUrl)
     verify(src.indexOf("serviceFor(moduleName)") >= 0)
     verify(src.indexOf("moduleName: \"othavi0.agent-bar\"") >= 0)
     verify(src.indexOf("Core.iconUrl(providerId)") >= 0,
@@ -526,10 +498,7 @@ TestCase {
   function test_source_guard_no_process_or_shell() {
     var files = [widgetUrl, chipUrl]
     for (var i = 0; i < files.length; i++) {
-      var xhr = new XMLHttpRequest()
-      xhr.open("GET", files[i], false)
-      xhr.send()
-      var src = String(xhr.responseText)
+      var src = sourceAt(files[i])
       verify(!/\bProcess\b/.test(src) || src.indexOf("//") >= 0)
       var code = src.replace(/\/\/[^\n]*/g, "")
       verify(code.indexOf("Process") < 0, files[i] + " must not own Process")
@@ -551,10 +520,7 @@ TestCase {
   }
 
   function test_source_chip_is_widgetbutton_no_wheel() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", chipUrl, false)
-    xhr.send()
-    var chip = String(xhr.responseText)
+    var chip = sourceAt(chipUrl)
     verify(chip.indexOf("WidgetButton {") >= 0)
     verify(chip.indexOf("registerClickTarget") < 0)
     verify(chip.indexOf("MouseArea") < 0)
@@ -571,9 +537,7 @@ TestCase {
     verify(chip.indexOf("width: 13") < 0)
     verify(chip.indexOf("⌛") < 0)
 
-    xhr.open("GET", widgetUrl, false)
-    xhr.send()
-    var widget = String(xhr.responseText)
+    var widget = sourceAt(widgetUrl)
     verify(widget.indexOf("ProviderChip") >= 0)
     verify(widget.indexOf("refreshAll") >= 0)
     verify(widget.indexOf("openSettings") >= 0)
@@ -609,20 +573,14 @@ TestCase {
       "BarWidget.qml"
     ]
     for (var i = 0; i < files.length; i++) {
-      var xhr = new XMLHttpRequest()
-      xhr.open("GET", "file://" + repoRoot + "/" + files[i], false)
-      xhr.send()
-      var src = String(xhr.responseText)
+      var src = read(files[i])
       verify(src.length > 0, files[i] + " exists")
       verify(src.indexOf("⌛") < 0, files[i] + " must not use the emoji hourglass")
     }
   }
 
   function test_chip_row_spacing_is_md() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", widgetUrl, false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = sourceAt(widgetUrl)
     verify(src.indexOf("columnSpacing: Style.spacing.md") >= 0)
     verify(src.indexOf("columnSpacing: Style.spacing.xxl") < 0,
            "the scattered spacing must not come back")
@@ -678,8 +636,6 @@ TestCase {
     signal pressed(int button)
 
     function triggerPress(button) {
-      if (chipRoot.bar && typeof chipRoot.bar.hideTooltip === "function")
-        chipRoot.bar.hideTooltip(chipRoot)
       chipRoot.pressed(button)
     }
 

@@ -143,3 +143,18 @@ function claudeResetResult(result) {
     clears: ["session", "weekly"]
   })
 }
+
+function validSettings() {
+  return {
+    schemaVersion: 1,
+    providers: [
+      { id: "claude", enabled: true },
+      { id: "codex", enabled: true },
+      { id: "grok", enabled: false },
+      { id: "antigravity", enabled: false }
+    ],
+    display: { metric: "remaining" },
+    refreshIntervalSeconds: 60,
+    notifications: { enabled: true }
+  }
+}

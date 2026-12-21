@@ -12,3 +12,5 @@ pub use maintenance_gate::{ExclusiveMaintenanceGuard, MaintenanceGate, SharedMai
 
 #[cfg(test)]
 pub use atomic_file::{AtomicFailPoint, FailingMutator};
+#[cfg(test)]
+pub use clock::FixedClock;

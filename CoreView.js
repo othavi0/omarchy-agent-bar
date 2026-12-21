@@ -275,8 +275,6 @@ var ACTION_INTENTS = {
   "view_installation": true
 }
 
-var MONEY_COPY_RE = /(?:\bBRL\b|\$|USD|EUR|GBP|\bspend\b|\bbalance\b|\bcredits?\b|\bcost\b|\bprice\b|\bcurrency\b)/i
-
 function findProvider(snapshot, providerId) {
   if (!snapshot || !Array.isArray(snapshot.providers))
     return null
@@ -314,10 +312,6 @@ function plainText(value) {
   s = s.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "")
   s = s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
   return s
-}
-
-function containsMoneyCopy(text) {
-  return MONEY_COPY_RE.test(String(text || ""))
 }
 
 function emptyWindowsMessage() {
