@@ -12,6 +12,8 @@ Item {
   id: root
 
   property var agentService: null
+  property Item dialogParent: null
+  readonly property var activeDialog: maintenanceView.activeDialog
   property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
   property string tab: "providers"
@@ -223,17 +225,6 @@ Item {
           fontFamily: root.fontFamily
         }
 
-        Text {
-          x: root.inset
-          topPadding: Style.space(6)
-          bottomPadding: Style.space(2)
-          text: "The bar shows them in this order."
-          color: Util.alpha(root.foreground, Tokens.TEXT_TERTIARY)
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.caption
-          textFormat: Text.PlainText
-        }
-
         Repeater {
           id: shownRepeater
           model: root.sections.shown
@@ -244,7 +235,7 @@ Item {
             providerId: modelData.id
             displayName: Core.providerDisplayName(modelData.id)
             detailText: root.providerDetail(modelData.id)
-            enabled: true
+            shownOnBar: true
             locked: root.locked
             canMoveUp: modelData.canMoveUp
             canMoveDown: modelData.canMoveDown
@@ -293,7 +284,7 @@ Item {
             providerId: modelData.id
             displayName: Core.providerDisplayName(modelData.id)
             detailText: root.providerDetail(modelData.id)
-            enabled: false
+            shownOnBar: false
             locked: root.locked
             movable: false
             foreground: root.foreground
@@ -322,7 +313,7 @@ Item {
 
         SectionHeader {
           bleed: root.inset
-          text: "Bar shows"
+          text: "Quota display"
           foreground: root.foreground
           fontFamily: root.fontFamily
         }
@@ -334,7 +325,7 @@ Item {
           ButtonGroup {
             id: metricGroup
             objectName: "metricGroup"
-            Accessible.name: "Bar shows"
+            Accessible.name: "Quota display"
             options: [
               { value: "remaining", label: "Remaining" },
               { value: "used", label: "Used" }
@@ -351,7 +342,7 @@ Item {
           Item { Layout.fillWidth: true }
 
           Text {
-            visible: root.previewProvider !== null
+            visible: root.previewProvider !== null && parent.width >= Style.space(320)
             text: "Bar reads"
             color: Util.alpha(root.foreground, Tokens.TEXT_TERTIARY)
             font.family: root.fontFamily
@@ -412,11 +403,14 @@ Item {
           fontFamily: root.fontFamily
         }
 
-        RowLayout {
+        GridLayout {
           width: parent.width
-          spacing: Style.space(8)
+          columns: width < Style.space(300) ? 2 : 3
+          columnSpacing: Style.space(8)
+          rowSpacing: Style.space(4)
 
           Text {
+            Layout.columnSpan: parent.columns === 2 ? 2 : 1
             Layout.fillWidth: true
             text: "Refresh every"
             color: root.foreground
@@ -479,6 +473,7 @@ Item {
       width: parent.width - root.inset * 2
       edgeBleed: root.inset
       agentService: root.agentService
+      dialogParent: root.dialogParent
       settingsLocked: root.locked
       foreground: root.foreground
       fontFamily: root.fontFamily

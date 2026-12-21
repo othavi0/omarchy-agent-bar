@@ -865,6 +865,7 @@ function overviewWindow(line, metric, nowMs, timeFormat) {
     label: line.label,
     percent: line.percent,
     percentText: line.percentText,
+    severity: SEVERITY_WORDS[line.severity] || "",
     critical: line.severity === "critical",
     resetText: windowResetText(line, nowMs, timeFormat),
     accessibleName: spoken.join(", ")
@@ -1011,8 +1012,7 @@ function footerUpdatedText(providers, nowMs, refreshing) {
 }
 
 // ui = { refreshing, resetUi, resetBusy, dateFormat, timeFormat }.
-// The footer status names the refresh state and the unit every percentage
-// shares: "Updated 2m ago · % used".
+// Freshness lives in the footer; the metric anchors the usage header.
 function overviewModel(snapshot, settings, nowMs, ui) {
   var metric = displayMetric(settings)
   var opts = ui || {}
@@ -1021,10 +1021,9 @@ function overviewModel(snapshot, settings, nowMs, ui) {
   for (var i = 0; i < providers.length; i++)
     rows.push(overviewRow(providers[i], metric, nowMs, opts))
   var updated = footerUpdatedText(providers, nowMs, !!opts.refreshing)
-  var unit = "% " + unitWord(metric)
   return {
     metric: metric,
     rows: rows,
-    statusText: updated.length ? updated + " · " + unit : unit
+    statusText: updated || (rows.length ? "No live readings" : "No providers shown")
   }
 }

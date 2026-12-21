@@ -6,6 +6,7 @@ import qs.Commons
 import "CoreView.js" as Core
 import "CoreService.js" as Service
 import "components"
+import "components/Tokens.js" as Tokens
 
 BarWidget {
   id: root
@@ -73,6 +74,21 @@ BarWidget {
     columns: root.vertical ? 1 : Math.max(1, root.chipProviders.length)
     columnSpacing: Style.spacing.md
     rowSpacing: Style.spacing.md
+
+    WidgetButton {
+      objectName: "emptyBarSettings"
+      visible: root.chipProviders.length === 0 && !!root.agentService
+      bar: root.bar
+      text: Tokens.GLYPH_SETTINGS
+      foreground: root.chipForeground
+      Accessible.role: Accessible.Button
+      Accessible.name: "Agent Bar settings"
+      Accessible.onPressAction: triggerPress(Qt.LeftButton)
+      onPressed: function (button) {
+        if (root.agentService && (button === Qt.LeftButton || button === Qt.RightButton))
+          root.agentService.openSettings(root)
+      }
+    }
 
     Repeater {
       model: root.chipProviders

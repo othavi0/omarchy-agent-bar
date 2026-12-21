@@ -30,14 +30,14 @@ Item {
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     height: root.barHeight
-    radius: Style.cornerRadius
+    radius: height / 2
     color: root.trackColor
 
     Rectangle {
       objectName: "meterFill"
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      width: Math.max(root.barHeight, parent.width * root.fillRatio)
+      width: parent.width * root.fillRatio
       height: parent.height
       radius: parent.radius
       color: root.fillColor

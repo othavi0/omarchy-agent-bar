@@ -19,6 +19,7 @@ var GLYPH_DOWN = "\u{F0140}"
 // background and sink the floor toward the foreground. Depth always reads
 // darker, and no tone mixes toward a fixed black.
 var SLAB_LIFT = 0.06
+var DETAIL_LIFT = 0.085
 var FLOOR_SINK = 0.2
 var RIM = 0.1
 var BUTTON_HOT = 0.16

@@ -187,7 +187,7 @@ TestCase {
     compare(claude.windows, [])
     compare(claude.actions, [])
     compare(claude.accessibleName, "Claude, Loading")
-    compare(m.statusText, "% used", "no reading, no Updated line")
+    compare(m.statusText, "No live readings")
   }
 
   // One list per provider feeds the group header's buttons.
@@ -235,17 +235,16 @@ TestCase {
     compare(rowOf(settled, "codex").note, "")
   }
 
-  // The footer status: one "Updated" phrase for the oldest live reading, or
-  // the refresh in flight, then the unit every percentage shares.
+  // Freshness is independent of the selected usage metric.
   function test_footer_status_text() {
-    compare(model(F.normal(), "used").statusText, "Updated 1m ago · % used")
-    compare(model(F.normal(), "remaining").statusText, "Updated 1m ago · % left")
+    compare(model(F.normal(), "used").statusText, "Updated 1m ago")
+    compare(model(F.normal(), "remaining").statusText, "Updated 1m ago")
     var mixed = F.normal()
     mixed.providers[1].lastSuccessAt = F.at(-42)
-    compare(model(mixed, "used").statusText, "Updated 42m ago · % used", "the oldest ready reading wins")
-    compare(model(F.stale(), "used").statusText, "Updated 1m ago · % used", "a stale group keeps its own age")
-    compare(model(F.problems(), "used").statusText, "% used")
-    compare(model(F.normal(), "used", { refreshing: true }).statusText, "Refreshing… · % used")
+    compare(model(mixed, "used").statusText, "Updated 42m ago", "the oldest ready reading wins")
+    compare(model(F.stale(), "used").statusText, "Updated 1m ago", "a stale group keeps its own age")
+    compare(model(F.problems(), "used").statusText, "No live readings")
+    compare(model(F.normal(), "used", { refreshing: true }).statusText, "Refreshing…")
   }
 
 }

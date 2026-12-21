@@ -4,7 +4,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "Tokens.js" as Tokens
 
-// UX-083: one status line on the left ("Updated 2m ago · % used"), then
+// One freshness line on the left, then
 // Refresh and Settings on the right. The footer is a slab under the same
 // band of popup floor that separates the provider groups.
 Rectangle {
@@ -13,6 +13,7 @@ Rectangle {
 
   property int innerRadius: 0
   property string statusText: ""
+  property bool refreshEnabled: true
   property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
 
@@ -64,7 +65,7 @@ Rectangle {
       anchors.verticalCenter: parent.verticalCenter
       width: Math.max(0, buttons.x - Style.space(8))
       text: root.statusText
-      color: Util.alpha(root.foreground, Tokens.TEXT_TERTIARY)
+      color: Util.alpha(root.foreground, Tokens.TEXT_SECONDARY)
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
       elide: Text.ElideRight
@@ -83,6 +84,7 @@ Rectangle {
         id: refreshAction
         objectName: "footerRefresh"
         tonal: false
+        enabled: root.refreshEnabled
         surface: root.color
         text: "Refresh"
         iconText: Tokens.GLYPH_REFRESH

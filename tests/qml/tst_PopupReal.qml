@@ -27,7 +27,7 @@ RepoTestCase {
     service.snapshot = env || F.normal()
     popup = ViewHarness.createReal(repoRoot, "Popup.qml", testCase, testCase,
                                    { agentService: service, owner: "mon-a" })
-    service.requestPopup("mon-a", providerId || "claude", "usage")
+    service.requestPopup("mon-a", providerId || null, "usage")
     if (popup.nowMs !== undefined)
       popup.nowMs = F.FIXED_NOW
     settle()
@@ -160,6 +160,61 @@ RepoTestCase {
     verify(texts.length > 0, "the real popup renders the session window label")
   }
 
+  function test_provider_navigation_opens_details_and_keeps_the_selection() {
+    openRealPopup(F.normal(), "used", "claude")
+    var rail = one(popup, "providerNavigation")
+    verify(rail.visible)
+    verify(popup.showProviderNames)
+    compare(rows().map(function (item) { return item.row.id }), ["claude"])
+    verify(visibleTexts(rowById("claude")).indexOf("Window") >= 0)
+    keyClick(Qt.Key_Tab)
+    compare(currentName(), "Claude")
+    keyClick(Qt.Key_Tab)
+    compare(currentName(), "Codex")
+    keyClick(Qt.Key_Return)
+    tryCompare(popup, "requestedProviderId", "codex")
+    compare(rows().map(function (item) { return item.row.id }), ["codex"])
+    popup.openSettings()
+    ServiceHarness.finishLane(service, "settingsRead", 0, JSON.stringify(F.settings("used")))
+    settle()
+    verify(rail.visible)
+    compare(shown(rail, "providerNavigationButton").length, 0)
+    compare(shown(rail, "settingsNavigationButton").length, 3)
+    popup.backToUsage()
+    settle()
+    compare(popup.requestedProviderId, "codex")
+    popup.availableCardWidth = 300
+    settle()
+    verify(rail.visible)
+    verify(!popup.showProviderNames)
+    compare(shown(rail, "providerNavigationButton").length, 4)
+    var detail = rowById("codex")
+    verify(rightOf(rail) < leftOf(detail), "provider icons stay on the left")
+    verify(visibleTexts(rail).indexOf("Overview") < 0)
+    verify(visibleTexts(rail).indexOf("All") < 0)
+  }
+
+  function test_short_sidebar_tracks_selection_and_arrow_keys() {
+    openRealPopup(F.normal(), "used", "claude")
+    popup.maxContentHeight = 216
+    settle()
+    var rail = one(popup, "providerNavigation")
+    var buttons = shown(rail, "providerNavigationButton")
+    var last = buttons[buttons.length - 1]
+    popup.chooseProvider(last.provider.id)
+    settle()
+    verify(last.selected)
+    verify(last.mapToItem(rail, 0, last.height).y <= rail.height)
+    keyClick(Qt.Key_Tab)
+    compare(currentName(), "Claude")
+    keyClick(Qt.Key_Down)
+    tryCompare(popup, "activeProviderId", "codex")
+    compare(currentName(), "Codex")
+    keyClick(Qt.Key_Up)
+    tryCompare(popup, "activeProviderId", "claude")
+    compare(currentName(), "Claude")
+  }
+
   function test_claude_without_session_window_renders() {
     failOnWarning(/TypeError|ReferenceError|Unable to assign|Cannot read|undefined|NaN/)
     var env = F.normal()
@@ -189,15 +244,29 @@ RepoTestCase {
     verify(saved, "cannot write " + path + "; create target/ first")
   }
 
-  function test_one_row_per_enabled_provider() {
-    openRealPopup()
-    compare(rows().map(function (r) { return r.row.id }).join(","),
-            "claude,codex,grok,antigravity")
+  function test_sidebar_lists_enabled_providers_and_falls_back_when_selection_is_hidden() {
+    openRealPopup(F.normal(), "used", "grok")
+    var rail = one(popup, "providerNavigation")
+    var labels = function () {
+      return shown(rail, "providerNavigationButton").map(function (item) { return item.Accessible.name })
+    }
+    compare(labels(), ["Claude", "Codex", "Grok", "Antigravity"])
+    compare(rows().map(function (item) { return item.row.id }), ["grok"])
     var settings = F.settings("used")
     settings.providers[2].enabled = false
     service.appliedSettings = settings
     settle()
-    compare(rows().map(function (r) { return r.row.id }).join(","), "claude,codex,antigravity")
+    compare(labels(), ["Claude", "Codex", "Antigravity"])
+    compare(rows().map(function (item) { return item.row.id }), ["claude"])
+
+    for (var i = 0; i < settings.providers.length; i++)
+      settings.providers[i].enabled = false
+    service.appliedSettings = JSON.parse(JSON.stringify(settings))
+    settle()
+    verify(!rail.visible)
+    compare(rows().length, 0)
+    verify(visibleTexts(popup).indexOf("Show providers from Settings to see their usage here.") >= 0)
+    verify(focusNames().indexOf("Settings") >= 0)
   }
 
   // Nothing folds: every group shows every window.
@@ -208,25 +277,29 @@ RepoTestCase {
     compare(byName(popup, "drawerWell").length, 0, "no drawer well")
     var expected = { claude: 3, codex: 2, grok: 1, antigravity: 4 }
     for (var id in expected) {
+      popup.chooseProvider(id)
+      settle()
+      compare(rows().length, 1)
       compare(shown(rowById(id), "windowMeter").length, expected[id], id + " shows every window")
       compare(shown(rowById(id), "windowPercent").length, expected[id])
     }
   }
 
-  function test_monitor_move_keeps_every_window() {
+  function test_monitor_move_keeps_the_requested_provider_and_its_windows() {
     openRealPopup()
     var other = secondPopup("mon-b")
     service.requestPopup("mon-b", "codex", "usage")
     settle()
     compare(popup.isOpen, false)
     compare(other.isOpen, true)
-    compare(shown(rowById("claude", other), "windowMeter").length, 3)
+    compare(rows(other).map(function (item) { return item.row.id }), ["codex"])
+    compare(byName(rowById("codex", other), "windowMeter").length, 2)
   }
 
   function test_focus_order() {
     openRealPopup()
     tryVerify(function () { return focusNames().length > 0 }, 1000)
-    compare(JSON.stringify(focusNames()), JSON.stringify(["Use reset", "Refresh", "Settings"]),
+    compare(JSON.stringify(focusNames()), JSON.stringify(["Claude", "Codex", "Grok", "Antigravity", "Use reset", "Refresh", "Settings"]),
             "only buttons take focus")
   }
 
@@ -271,7 +344,7 @@ RepoTestCase {
     env.providers[1].resets = [{ id: "codex-credits", kind: null, label: "Rate-limit resets",
                                  available: 1, total: null, clears: [], expiresAt: null,
                                  refillsAt: null, cooldownUntil: null, claimable: false }]
-    openRealPopup(env)
+    openRealPopup(env, "used", "codex")
     verify(visibleTexts(rowById("codex")).indexOf("1 reset left") >= 0, visibleTexts(rowById("codex")))
     compare(ViewHarness.buttonsWithText(rowById("codex"), ["Use reset"]).length, 0,
             "the helper claims only Claude resets")
@@ -345,7 +418,7 @@ RepoTestCase {
     var rowBottom = row.mapToItem(popup, 0, row.height).y
     var footer = one(popup, "popupFooter")
     var gap = footer.mapToItem(popup, 0, 0).y - rowBottom
-    verify(gap <= 1, "the footer sits under the group, gap " + gap + " px")
+    compare(gap, popup.detailGap, "the footer follows the provider detail with its standard inset")
   }
 
   function test_tick_keeps_row_delegates() {
@@ -368,19 +441,16 @@ RepoTestCase {
     compare(closers.length, 0)
   }
 
-  function test_edges_reach_the_border() {
+  function test_pinned_edges_surround_the_inset_provider_content() {
     openRealPopup()
     var body = one(popup, "popupBody")
-    verify(body.width > 0)
-    var rules = byName(popup, "edgeRule").concat(byName(popup, "rowBand"))
-        .filter(function (r) { return visibleIn(r, popup) })
-    compare(rules.length, 8, "three group bands and rims plus the footer's")
-    for (var i = 0; i < rules.length; i++)
-      assertFullBleed(rules[i], body, "rule " + i)
+    var rail = one(popup, "providerNavigation")
+    var detail = rowById("claude")
+    compare(rail.mapToItem(body, 0, 0).y, popup.detailGap)
     assertFullBleed(one(popup, "popupFooter"), body, "the footer")
-    var list = rows()
-    for (var r = 0; r < list.length; r++)
-      assertFullBleed(list[r], body, list[r].row.id + " group")
+    compare(leftOf(rail), popup.detailGap)
+    compare(leftOf(detail) - rightOf(rail), popup.detailGap)
+    compare(body.width - rightOf(detail), popup.detailGap)
   }
 
   function test_only_rows_list_scrolls() {
@@ -388,7 +458,7 @@ RepoTestCase {
     var body = one(popup, "popupBody")
     var flick = one(popup, "contentFlick")
     var footer = one(popup, "popupFooter")
-    popup.maxContentHeight = 200
+    popup.maxContentHeight = 160
     settle()
     verify(flick.interactive, "the groups overflow a short popup")
     var footerY = footer.mapToItem(body, 0, 0).y
@@ -411,10 +481,10 @@ RepoTestCase {
     settle()
     compare(popup.contentHeight, popup.measuredBodyHeight + popup.verticalContentInset,
             "an uncapped popup is exactly as tall as its content")
-    compare(flick.height, flick.contentHeight, "no scroll without overflow")
-    popup.maxContentHeight = 300
+    verify(!flick.interactive, "no scroll without overflow")
+    popup.maxContentHeight = 160
     settle()
-    compare(popup.contentHeight, 300)
+    compare(popup.contentHeight, 160)
     verify(flick.interactive)
     flick.contentY = flick.contentHeight - flick.height
     settle()
@@ -436,10 +506,24 @@ RepoTestCase {
     compare(popup.nowTickRunning, popup.isOpen)
   }
 
+  function test_popup_uses_available_size_and_keeps_resets_readable() {
+    openRealPopup()
+    popup.availableCardWidth = 300
+    popup.availableCardHeight = 260
+    settle()
+    compare(popup.contentWidth, 300)
+    compare(popup.contentHeight, 260)
+    verify(one(popup, "contentFlick").interactive)
+    var claude = rowById("claude")
+    verify(visibleTexts(claude).some(function (text) { return text.indexOf("Resets in ") === 0 }))
+    var meter = byName(claude, "windowMeter")[0]
+    verify(meter.width > 0)
+  }
+
   function test_footer_focus_keeps_the_scroll() {
     openRealPopup()
     var flick = one(popup, "contentFlick")
-    popup.maxContentHeight = 220
+    popup.maxContentHeight = 160
     settle()
     verify(flick.interactive)
     flick.contentY = 0
@@ -454,33 +538,22 @@ RepoTestCase {
   function test_footer_shows_one_updated_line() {
     openRealPopup()
     var status = one(popup, "footerStatus")
-    compare(status.text, "Updated 1m ago · % used")
+    compare(status.text, "Updated 1m ago")
     var all = visibleTexts(popup).filter(function (t) { return t.indexOf("Updated") >= 0 })
     compare(all.length, 1, "only the footer says Updated: " + all)
     popup.refreshAll()
     tryCompare(service, "refreshing", true, 1000)
-    compare(status.text, "Refreshing… · % used")
+    compare(status.text, "Refreshing…")
   }
 
-  // The unit prints once, in the footer, for every percentage above it.
-  function test_unit_prints_once() {
-    openRealPopup()
-    compare(visibleTexts(popup).filter(function (t) { return /\bused\b/.test(t) }),
-            ["Updated 1m ago · % used"])
-    cleanup()
-    openRealPopup(F.normal(), "remaining")
-    compare(visibleTexts(popup).filter(function (t) {
-      return /\b(used|left)\b/.test(t) && t.indexOf("reset") < 0
-    }), ["Updated 1m ago · % left"])
-  }
-
-  function test_popup_starts_with_the_rows() {
+  function test_usage_starts_at_the_top_inset() {
     openRealPopup(F.critical())
     var body = one(popup, "popupBody")
-    compare(byName(popup, "overviewBand").length, 0, "no headline band")
+    compare(byName(popup, "usageHeader").length, 0)
+    compare(byName(popup, "usageMetric").length, 0)
     var first = rows()[0]
     compare(first.row.id, "claude")
-    compare(first.mapToItem(body, 0, 0).y, 0, "the first row meets the top border")
+    compare(first.mapToItem(body, 0, 0).y, popup.detailGap)
     var resets = byName(first, "windowReset").map(function (t) { return String(t.text) })
     verify(resets[0].indexOf("38m") === 0, "the fullest window reads its own reset: " + resets)
     var tight = ViewHarness.findAll(popup, function (item) {
@@ -509,13 +582,15 @@ RepoTestCase {
         F.win("session", "5-hour", 10, 300, 200),
         F.win("weekly", "Weekly", 97, 10080, 600)
       ])
-    ]))
+    ]), "used", "codex")
     var meters = byName(rowById("codex"), "windowMeter")
     var numbers = byName(rowById("codex"), "windowPercent")
     verify(Qt.colorEqual(meters[0].fillColor, Commons.Color.accent))
     verify(Qt.colorEqual(meters[1].fillColor, Commons.Color.urgent))
     verify(!Qt.colorEqual(numbers[0].color, Commons.Color.urgent))
     verify(Qt.colorEqual(numbers[1].color, Commons.Color.urgent))
+    verify(visibleTexts(rowById("codex")).indexOf("Critical") >= 0,
+           "critical quota is also identified in text")
     compare(byName(popup, "rowAlert").length, 0)
     var glyphs = ViewHarness.findAll(popup, function (item) {
       return item.textFormat !== undefined && visibleIn(item, popup)
@@ -524,59 +599,20 @@ RepoTestCase {
     compare(glyphs.length, 0, "no alert glyph in the popup")
   }
 
-  function test_first_row_follows_the_card_corners() {
-    var saved = Style.cornerRadius
-    Style.cornerRadius = 12
-    try {
-      openRealPopup()
-      verify(popup.innerRadius > 0)
-      var plate = one(rows()[0], "rowPlate")
-      compare(plate.topLeftRadius, popup.innerRadius, "the first group's fill stays inside the rounded border")
-      compare(plate.topRightRadius, popup.innerRadius)
-      compare(one(rows()[1], "rowPlate").topLeftRadius, 0, "only the first group meets the border")
-
-      service.restartPendingVersion = "10.7.0"
-      settle()
-      verify(one(popup, "restartBanner").visible)
-      compare(one(rows()[0], "rowPlate").topLeftRadius, 0, "the banner owns the corners")
-    } finally {
-      Style.cornerRadius = saved
-    }
-  }
-
-  // Gaveta: groups are slabs split by a band thicker than any hairline.
-  function test_groups_are_split_by_the_band() {
-    openRealPopup()
-    var body = one(popup, "popupBody")
-    var list = rows()
-    for (var r = 0; r < list.length - 1; r++) {
-      var band = one(list[r], "rowBand")
-      verify(visibleIn(band, popup), list[r].row.id + " ends in a band")
-      assertFullBleed(band, body, list[r].row.id + " band")
-      verify(band.height > one(list[r], "edgeRule").height, "the band outweighs the rim")
-    }
-    compare(visibleIn(one(list[list.length - 1], "rowBand"), popup), false,
-            "the footer draws the last band")
-    compare(byName(popup, "rowRail").length, 0, "no accent rail")
-    compare(byName(popup, "rowFrameTop").length + byName(popup, "rowFrameBottom").length, 0,
-            "no frame lines around the selected group")
-  }
-
-  function test_band_is_the_floor_in_every_theme_data() {
+  function test_detail_and_sidebar_follow_the_active_theme_data() {
     return [{ tag: "dark", mode: "dark" }, { tag: "light", mode: "light" }, { tag: "white", mode: "white" }]
   }
 
-  function test_band_is_the_floor_in_every_theme(data) {
+  function test_detail_and_sidebar_follow_the_active_theme(data) {
     withPalette(data.mode, function () {
       openRealPopup()
-      var slab = one(rowById("codex"), "rowPlate").color
-      var band = one(rowById("claude"), "rowBand").color
-      verify(luma(band) < luma(slab), data.tag + ": the band (" + band + ") sits below the slab (" + slab + ")")
+      var background = Commons.Color.popups.background
+      var foreground = Commons.Color.foreground
+      var detail = one(rowById("claude"), "rowPlate")
+      var rail = one(popup, "providerNavigation")
+      verify(Qt.colorEqual(detail.color, Tokens.mix(background, foreground, Tokens.DETAIL_LIFT)))
+      verify(!Qt.colorEqual(rail.color, detail.color))
     })
-  }
-
-  function luma(c) {
-    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
   }
 
   // Group actions and Settings are tonal: accent fill over the slab, accent
@@ -587,7 +623,7 @@ RepoTestCase {
 
   function test_group_actions_are_tonal(data) {
     withPalette(data.mode, function () {
-      openRealPopup(F.problems(), "used", "claude")
+      openRealPopup(F.problems(), "used", "codex")
       var plate = one(rowById("codex"), "rowPlate").color
       var actions = [buttonIn("codex", "Install guide"), buttonIn("codex", "Check again")]
       for (var i = 0; i < actions.length; i++) {
@@ -812,6 +848,45 @@ RepoTestCase {
     compare(service.settingsDraft.providers[0].id, "codex")
   }
 
+  function test_provider_switch_uses_theme_accent_and_round_track() {
+    openSettingsView()
+    var control = one(settingsRowFor("claude"), "providerSwitch")
+    var track = one(control, "providerSwitchTrack")
+    compare(track.radius, track.height / 2)
+    compare(track.color, Commons.Color.accent)
+    mouseClick(control)
+    settle()
+    control = one(settingsRowFor("claude"), "providerSwitch")
+    verify(!control.checked)
+    verify(one(control, "providerSwitchTrack").color !== Commons.Color.accent)
+    control.forceActiveFocus()
+    keyClick(Qt.Key_Space)
+    settle()
+    verify(one(settingsRowFor("claude"), "providerSwitch").checked)
+  }
+
+  function test_settings_sidebar_keyboard_and_pending_changes() {
+    openSettingsView()
+    var rail = one(popup, "providerNavigation")
+    var buttons = shown(rail, "settingsNavigationButton")
+    compare(buttons.length, 3)
+    verify(rightOf(rail) < leftOf(one(popup, "contentFlick")))
+    verify(buttons[0].selected)
+    settingsRowFor("antigravity").enableToggled()
+    settle()
+    verify(buttons[0].pending)
+    one(popup, "focusController").focusItem(buttons[0])
+    keyClick(Qt.Key_Down)
+    tryCompare(popup, "settingsTab", "general")
+    verify(buttons[1].selected)
+    verify(buttons[0].pending)
+    popup.availableCardWidth = 340
+    settle()
+    compare(buttons[1].Accessible.name, "General")
+    verify(buttons[1].iconText.length > 0)
+    verify(rightOf(rail) < leftOf(one(popup, "contentFlick")))
+  }
+
   function test_settings_edges() {
     openSettingsView()
     settingsRowFor("antigravity").enableToggled()
@@ -822,9 +897,11 @@ RepoTestCase {
       popup.settingsTab = tabs[t]
       settle()
       var rules = byName(popup, "edgeRule").filter(function (r) { return visibleIn(r, popup) })
-      verify(rules.length >= 4, tabs[t] + ": header, sections and footer draw rules: " + rules.length)
+      verify(rules.length >= 1)
+      compare(byName(popup, "settingsHeader").length, 0)
+      compare(one(popup, "contentFlick").y, popup.detailGap)
       for (var i = 0; i < rules.length; i++)
-        assertFullBleed(rules[i], body, tabs[t] + " rule " + i)
+        assertFullBleed(rules[i], rules[i].width === body.width ? body : one(popup, "contentFlick"), tabs[t] + " rule " + i)
       assertFullBleed(one(popup, "settingsFooter"), body, tabs[t] + " footer")
     }
     popup.settingsTab = "providers"
@@ -834,7 +911,7 @@ RepoTestCase {
     })
     compare(settingsRows.length, 4)
     for (var r = 0; r < settingsRows.length; r++)
-      assertFullBleed(settingsRows[r], body, settingsRows[r].providerId + " Settings row")
+      assertFullBleed(settingsRows[r], one(popup, "contentFlick"), settingsRows[r].providerId + " Settings row")
     var footer = one(popup, "settingsFooter")
     compare(footer.mapToItem(body, 0, 0).y + footer.height, body.height,
             "the Settings footer meets the bottom border")
@@ -863,7 +940,7 @@ RepoTestCase {
     settingsRowFor("grok").enableToggled()
     settle()
     var draft = JSON.stringify(service.settingsDraft)
-    one(popup, "settingsHeader").backRequested()
+    mouseClick(one(popup, "settingsBack"))
     settle()
     compare(popup.view, "usage")
     compare(JSON.stringify(service.settingsDraft), draft, "Back keeps the unsaved draft")
@@ -891,12 +968,12 @@ RepoTestCase {
   function test_tab_keys_walk_the_usage_order() {
     openRealPopup()
     var fc = one(popup, "focusController")
-    tryVerify(function () { return focusNames().length === 3 }, 1000)
+    tryVerify(function () { return focusNames().length === 7 }, 1000)
     keyClick(Qt.Key_Tab)
     settle()
-    compare(currentName(), "Use reset")
-    pressAndExpectTabWalk(4, Qt.Key_Tab)
-    pressAndExpectTabWalk(4, Qt.Key_Backtab)
+    compare(currentName(), "Claude")
+    pressAndExpectTabWalk(8, Qt.Key_Tab)
+    pressAndExpectTabWalk(7, Qt.Key_Backtab)
   }
 
   function test_tab_keys_walk_the_general_tab() {
@@ -929,7 +1006,7 @@ RepoTestCase {
   }
 
   function test_view_switch_focuses_back() {
-    openRealPopup(F.normal(), "used", "grok")
+    openRealPopup(F.normal(), "used")
     keyClick(Qt.Key_Backtab)
     settle()
     compare(currentName(), "Settings", "Backtab from the open popup reaches the last button")
@@ -970,13 +1047,13 @@ RepoTestCase {
     }
     verify(withPlan > 0, "the fixture shows at least one plan")
     cleanup()
-    openRealPopup(F.problems(), "used", "claude")
+    openRealPopup(F.problems(), "used", "codex")
     var codex = rowById("codex")
     var install = buttonIn("codex", "Install guide")
     verify(Math.abs(centerY(install) - centerY(one(codex, "rowName"))) <= 2,
            "the actions share the header line")
     compare(rightOf(buttonIn("codex", "Check again")),
-            one(popup, "popupBody").width - Style.spacing.popupPadding,
+            rightOf(codex) - Style.spacing.popupPadding,
             "the last action ends on the content edge")
     var note = one(codex, "groupNote")
     verify(visibleIn(note, popup))
@@ -985,24 +1062,24 @@ RepoTestCase {
     compare(shown(popup, "sideColumn").length, 0, "no side column")
   }
 
-  // Each window is one line: label, bar, percentage and reset, in columns
-  // shared by every group so the bars line up across the popup.
+  // The provider’s windows share the same label, meter, percentage and reset columns.
   function test_each_window_is_one_line_with_shared_columns() {
     openRealPopup()
     var lines = shown(popup, "windowLine")
-    compare(lines.length, 10)
+    compare(lines.length, 3)
     var meters = shown(popup, "windowMeter")
     var numbers = shown(popup, "windowPercent")
     var labels = shown(popup, "windowLabel")
     var resets = shown(popup, "windowReset")
-    compare(meters.length, 10)
-    var edge = one(popup, "popupBody").width - Style.spacing.popupPadding
+    compare(meters.length, 3)
+    var detail = rowById("claude")
+    var edge = rightOf(detail) - Style.spacing.popupPadding
     for (var i = 0; i < meters.length; i++) {
       var mid = centerY(meters[i])
       verify(Math.abs(centerY(labels[i]) - mid) <= 2, "label " + i + " shares its bar's line")
       verify(Math.abs(centerY(numbers[i]) - mid) <= 2, "percentage " + i + " shares its bar's line")
       verify(Math.abs(centerY(resets[i]) - mid) <= 2, "reset " + i + " shares its bar's line")
-      compare(leftOf(labels[i]), Style.spacing.popupPadding, "label " + i + " starts on the inset")
+      compare(leftOf(labels[i]), leftOf(detail) + Style.spacing.popupPadding, "label " + i + " starts on the inset")
       compare(labels[i].width, labels[0].width, "label " + i + " sits in the shared column")
       compare(leftOf(meters[i]), leftOf(meters[0]), "bar " + i + " starts with the others")
       compare(meters[i].width, meters[0].width, "bar " + i + " keeps the shared width")
@@ -1023,7 +1100,7 @@ RepoTestCase {
             "no keycap: " + JSON.stringify(texts))
     compare(texts.filter(function (t) { return /provider|refresh ·|settings$/.test(t) }).length, 0,
             "no key hint label: " + JSON.stringify(texts))
-    compare(one(footer, "footerStatus").text, "Updated 1m ago · % used")
+    compare(one(footer, "footerStatus").text, "Updated 1m ago")
     var refresh = ViewHarness.buttonsWithText(footer, ["Refresh"])
     var settings = ViewHarness.buttonsWithText(footer, ["Settings"])
     compare(refresh.length, 1, "one Refresh button")
@@ -1036,7 +1113,7 @@ RepoTestCase {
     verify(settings[0].color.a > 0, "Settings is tonal")
     mouseClick(refresh[0])
     tryCompare(service, "refreshing", true, 1000)
-    compare(one(footer, "footerStatus").text, "Refreshing… · % used")
+    compare(one(footer, "footerStatus").text, "Refreshing…")
     compare(service.pendingForcedTargets.all === true
             || String(service.lanes.status.process.command).indexOf("provider") < 0, true,
             "Refresh forces every provider")
@@ -1055,18 +1132,16 @@ RepoTestCase {
   }
 
   function test_clicking_a_group_neither_selects_nor_outlines_it() {
-    openRealPopup(F.problems(), "used", "claude")
+    openRealPopup(F.problems(), "used", "grok")
     var grok = rowById("grok")
     var before = drawn(grok)
     mouseClick(one(grok, "rowName"))
     settle()
     compare(JSON.stringify(drawn(grok)), JSON.stringify(before), "a click changes nothing in the group")
-    compare(String(one(rowById("claude"), "rowPlate").color), String(one(grok, "rowPlate").color),
-            "every group rests on one slab")
     compare(byName(popup, "rowFocusRing").length + byName(popup, "rowHead").length, 0,
             "a group is no focus stop")
     compare(service.pendingForcedTargets.ids["grok"] === true, false, "a click runs no action")
-    compare(popup.selectedId, undefined, "the popup keeps no selection")
+    compare(popup.activeProviderId, "grok", "clicking the detail keeps the sidebar selection")
   }
 
   function test_arrows_enter_and_letters_do_nothing_and_escape_closes() {
@@ -1086,7 +1161,7 @@ RepoTestCase {
     }
     keyClick(Qt.Key_Tab)
     settle()
-    compare(currentName(), "Use reset", "Tab reaches the first button")
+    compare(currentName(), "Claude", "Tab reaches the first provider")
     keyClick(Qt.Key_Escape)
     settle()
     compare(popup.isOpen, false, "Esc closes the popup")
@@ -1163,6 +1238,51 @@ RepoTestCase {
     compare(choice.opened, false)
     verify(!service.resetUi || !service.resetUi.confirmOpen)
     compare(service.lanes.reset.runId, 0)
+  }
+
+  function test_reset_dialog_traps_focus_and_escape_restores_the_trigger() {
+    openRealPopup(resetKindsEnv())
+    for (var i = 0; i < 5; i++)
+      keyClick(Qt.Key_Tab)
+    compare(currentName(), "Use reset")
+    keyClick(Qt.Key_Return)
+    var dialog = one(popup, "resetChoiceDialog")
+    tryCompare(dialog, "opened", true)
+    settle()
+    compare(popup.activeDialog, dialog)
+    compare(one(popup, "focusController").current, dialog.cancelControl)
+    verify(dialog.cancelControl.activeFocus)
+    compare(currentName(), "Cancel")
+    pressAndExpectTabWalk(4, Qt.Key_Tab)
+    verify(focusNames().length === 3)
+    verify(focusNames().indexOf("Refresh") === -1)
+    keyClick(Qt.Key_Escape)
+    tryVerify(function () { return !dialog.opened && currentName() === "Use reset" })
+    verify(popup.isOpen)
+    compare(service.lanes.reset.runId, 0)
+  }
+
+  function test_uninstall_dialog_covers_the_popup_and_escape_only_cancels() {
+    openSettingsView()
+    popup.settingsTab = "about"
+    var controller = one(popup, "focusController")
+    tryVerify(function () { return focusNames().indexOf("Uninstall Agent Bar") >= 0 })
+    var trigger = controller.liveTargets().filter(function (item) {
+      return item.Accessible.name === "Uninstall Agent Bar"
+    })[0]
+    verify(controller.focusItem(trigger))
+    keyClick(Qt.Key_Return)
+    var dialog = one(popup, "uninstallConfirmDialog")
+    tryCompare(dialog, "opened", true)
+    compare(dialog.parent, one(popup, "popupBody"))
+    compare(dialog.width, dialog.parent.width)
+    compare(dialog.height, dialog.parent.height)
+    tryVerify(function () { return currentName() === "Cancel" })
+    verify(focusNames().indexOf("Save changes") === -1)
+    keyClick(Qt.Key_Escape)
+    tryVerify(function () { return !dialog.opened && controller.current === trigger })
+    verify(popup.isOpen)
+    compare(popup.view, "settings")
   }
 
   function test_an_emptied_choice_stays_closed_when_resets_return() {

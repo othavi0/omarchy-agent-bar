@@ -38,6 +38,10 @@ verified Quattro-native glyphs or explicit English text labels.
 
 ## Popup layout
 
+The [provider sidebar amendment](amendments/2026-12-14-provider-sidebar-design.md)
+describes the current provider detail view. The Overview below records the
+previous layout.
+
 Amended 2026-10-21, 2026-10-31, and 2026-11-01: the rail and the
 single-provider pane are replaced by one group per enabled provider, and a
 footer. Every group shows every window; nothing folds. The popup starts
@@ -230,9 +234,9 @@ sit in a footer pinned under the scroll surface on every tab. See
 
 Requirements:
 
-- `UX-033` (amended 2026-09-10): Provider rows use official icons, English
-  names, the native `ToggleSwitch`, and the provider's state in words when it
-  has no reading or no percentage.
+- `UX-033` (amended 2026-09-10 and 2026-12-14): Provider rows use official
+  icons, English names, a themed on/off switch, and the provider's state in
+  words when it has no reading or no percentage.
 - `UX-034` (amended 2026-09-10): Ordering uses verified native up/down
   chevrons on the `On the bar` section only; a move swaps with the nearest
   provider in the same section.

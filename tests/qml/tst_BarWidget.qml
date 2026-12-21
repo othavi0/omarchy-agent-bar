@@ -547,7 +547,7 @@ RepoTestCase {
     verify(widget.indexOf("sourceComponent") < 0)
     verify(widget.indexOf("Popup {") >= 0)
     verify(widget.indexOf("\"AB\"") < 0)
-    verify(widget.indexOf("Agent Bar") < 0)
+    verify(widget.indexOf('Accessible.name: "Agent Bar settings"') >= 0)
     verify(widget.indexOf("chipNumeralText") >= 0)
     verify(widget.indexOf("iconTinted") >= 0)
     verify(widget.indexOf("iconOpticalScale") >= 0)
@@ -567,7 +567,6 @@ RepoTestCase {
       "components/UsageMeter.qml",
       "components/ProviderIcon.qml",
       "components/PopupFooter.qml",
-      "components/SettingsHeader.qml",
       "components/StateMessage.qml",
       "Popup.qml",
       "BarWidget.qml"

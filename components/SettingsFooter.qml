@@ -13,6 +13,8 @@ Rectangle {
   id: root
   objectName: "settingsFooter"
 
+  signal backRequested()
+  readonly property alias backControl: backButton
   property var agentService: null
   property bool active: false
   property int innerRadius: 0
@@ -41,9 +43,9 @@ Rectangle {
     return "No changes"
   }
 
-  visible: shown
+  visible: active
   width: parent ? parent.width : implicitWidth
-  implicitHeight: shown ? rule.height + buttons.implicitHeight + Style.space(16) : 0
+  implicitHeight: active ? rule.height + Math.max(backButton.height, shown ? buttons.implicitHeight : 0) + Style.space(16) : 0
   height: implicitHeight
   color: Style.normalFill
   bottomLeftRadius: root.innerRadius
@@ -60,12 +62,30 @@ Rectangle {
     foreground: root.foreground
   }
 
-  RowLayout {
+  ActionButton {
+    id: backButton
+    objectName: "settingsBack"
+    anchors.left: parent.left
+    anchors.leftMargin: Style.space(10)
+    anchors.verticalCenter: parent.verticalCenter
+    tonal: false
+    surface: root.color
+    iconText: Tokens.GLYPH_BACK
+    text: root.width >= Style.space(540) || !root.shown ? "Back" : ""
+    tooltipText: "Back to usage"
+    Accessible.name: "Back to usage"
+    onActivated: root.backRequested()
+  }
+
+  GridLayout {
     id: buttons
-    x: Style.spacing.popupPadding
+    columns: width < Style.space(450) ? 2 : 4
+    visible: root.shown
+    x: backButton.x + backButton.width + Style.space(8)
     y: rule.height + Style.space(8)
-    width: parent.width - Style.spacing.popupPadding * 2
-    spacing: Style.space(8)
+    width: parent.width - x - Style.spacing.popupPadding
+    columnSpacing: Style.space(8)
+    rowSpacing: Style.space(4)
 
     Button {
       id: restoreButton
@@ -98,8 +118,8 @@ Rectangle {
 
     Button {
       id: cancelButton
+      Layout.alignment: Qt.AlignRight
       text: "Cancel"
-      bordered: true
       focusable: true
       enabled: !root.locked && root.phase === "dirty" && root.changeCount > 0
       foreground: root.foreground
@@ -113,23 +133,17 @@ Rectangle {
       onClicked: focusActivate()
     }
 
-    Button {
+    ActionButton {
       id: saveButton
       readonly property bool ready: root.canSave && root.changeCount > 0
       text: root.saving ? "Saving\u2026" : "Save changes"
-      bordered: true
-      selected: ready
-      focusable: true
       enabled: ready
-      foreground: root.foreground
+      surface: root.color
       fontFamily: root.fontFamily
-      Accessible.name: "Save changes"
-      function focusActivate() {
+      onActivated: {
         if (root.agentService)
           root.agentService.saveSettings()
       }
-      Accessible.onPressAction: focusActivate()
-      onClicked: focusActivate()
     }
   }
 }

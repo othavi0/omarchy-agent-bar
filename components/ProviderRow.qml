@@ -1,24 +1,19 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
-import qs.Ui
 import "Tokens.js" as Tokens
 
 // One provider group, drawn as a slab. A header line carries the icon, the
-// name and the plan, with the short state note and the action buttons on its
-// right. Under it each window takes one line: label, bar, percentage and
-// reset, in the columns OverviewList shares with every group. A provider
-// without a reading shows its state copy in place of the windows. A band of
-// popup floor ends every group but the last. Every field comes from the row
-// model; only the action buttons take focus.
+// name and plan, with the state and actions on its right when space permits.
+// Each window uses the shared label, bar, percentage and reset columns.
+// Text below the window names low quotas and keeps narrow reset times legible.
+// A provider without a reading shows its state in place of the windows.
 Item {
   id: root
   objectName: "providerRow"
 
   property var row: null
   property var columns: ({ label: 0, percent: 0, reset: 0 })
-  property bool last: false
-  property int topRadius: 0
   property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
 
@@ -29,14 +24,14 @@ Item {
   readonly property var actions: root.row && root.row.actions ? root.row.actions : []
   readonly property string note: root.row && root.row.note ? root.row.note : ""
   readonly property string detail: root.row ? root.row.detail : ""
-  readonly property var tones: Tokens.surfaces(Commons.Color.popups.background, root.foreground)
   readonly property color secondary: Util.alpha(root.foreground, Tokens.TEXT_SECONDARY)
   readonly property color tertiary: Util.alpha(root.foreground, Tokens.TEXT_TERTIARY)
   readonly property int inset: Style.spacing.popupPadding
   readonly property int gap: Style.space(8)
   readonly property int contentWidth: Math.max(0, root.width - root.inset * 2)
   readonly property int barX: root.columns.label + root.gap
-  readonly property int resetRoom: root.columns.reset > 0 ? root.columns.reset + root.gap : 0
+  readonly property int resetRoom: root.columns.reset > 0 && !root.columns.stackedReset
+      ? root.columns.reset + root.gap : 0
   readonly property int barWidth: Math.max(0, root.contentWidth - root.barX
       - root.gap - root.columns.percent - root.resetRoom)
 
@@ -59,11 +54,11 @@ Item {
   }
 
   Rectangle {
+    id: plate
     objectName: "rowPlate"
     anchors.fill: parent
-    topLeftRadius: root.topRadius
-    topRightRadius: root.topRadius
-    color: root.tones.slab
+    radius: Style.space(12)
+    color: Tokens.mix(Commons.Color.popups.background, root.foreground, Tokens.DETAIL_LIFT)
   }
 
   Column {
@@ -84,13 +79,16 @@ Item {
         Item {
           id: header
           width: parent.width
-          height: Math.max(icon.height, name.implicitHeight, noteText.implicitHeight,
-                           actionRow.visible ? actionRow.implicitHeight : 0)
+          readonly property bool wrapActions: actionRow.visible && width
+              < name.x + name.implicitWidth + actionRow.implicitWidth + Style.space(80)
+          readonly property real identityHeight: Math.max(icon.height, name.implicitHeight, noteText.implicitHeight,
+                           !wrapActions && actionRow.visible ? actionRow.implicitHeight : 0)
+          height: identityHeight + (wrapActions ? actionRow.implicitHeight + root.gap : 0)
 
           ProviderIcon {
             id: icon
             objectName: "providerIcon"
-            anchors.verticalCenter: parent.verticalCenter
+            y: (header.identityHeight - height) / 2
             providerId: root.rowId
             size: Style.font.iconLarge
             dimmed: !!(root.row && root.row.dimIcon)
@@ -102,7 +100,7 @@ Item {
             objectName: "rowName"
             anchors.left: icon.right
             anchors.leftMargin: root.gap
-            anchors.verticalCenter: parent.verticalCenter
+            y: (header.identityHeight - height) / 2
             text: root.row ? root.row.name : ""
             color: root.foreground
             font.family: root.fontFamily
@@ -119,7 +117,7 @@ Item {
             objectName: "rowPlan"
             readonly property int room: header.width - (name.x + name.width + root.gap)
                 - (noteText.text.length ? noteText.width + root.gap : 0)
-                - (actionRow.visible ? actionRow.width + root.gap : 0)
+                - (actionRow.visible && !header.wrapActions ? actionRow.width + root.gap : 0)
             visible: text.length > 0 && room >= Style.space(24)
             anchors.left: name.right
             anchors.leftMargin: root.gap
@@ -138,11 +136,11 @@ Item {
             id: noteText
             objectName: "groupNote"
             readonly property int room: header.width - (name.x + name.width + root.gap)
-                - (actionRow.visible ? actionRow.width + root.gap : 0)
+                - (actionRow.visible && !header.wrapActions ? actionRow.width + root.gap : 0)
             visible: text.length > 0
-            anchors.right: actionRow.visible ? actionRow.left : parent.right
-            anchors.rightMargin: actionRow.visible ? root.gap : 0
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: actionRow.visible && !header.wrapActions ? actionRow.left : parent.right
+            anchors.rightMargin: actionRow.visible && !header.wrapActions ? root.gap : 0
+            y: (header.identityHeight - height) / 2
             width: Math.min(implicitWidth, Math.max(0, room))
             horizontalAlignment: Text.AlignRight
             text: root.note
@@ -158,7 +156,8 @@ Item {
             id: actionRow
             visible: root.actions.length > 0
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            y: header.wrapActions ? header.identityHeight + root.gap
+                : (header.identityHeight - height) / 2
             spacing: Style.space(4)
 
             Repeater {
@@ -171,12 +170,35 @@ Item {
                 objectName: "groupAction"
                 visible: !!action
                 enabled: !!(action && action.enabled)
-                surface: root.tones.slab
+                surface: plate.color
                 text: action ? action.label : ""
                 fontFamily: root.fontFamily
                 onActivated: root.actionRequested(root.rowId, action)
               }
             }
+          }
+        }
+
+        Item {
+          visible: root.windows.length > 0
+          width: parent.width
+          height: windowHeading.implicitHeight
+
+          Text {
+            id: windowHeading
+            text: "Window"
+            color: root.secondary
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.bodySmall
+          }
+
+          Text {
+            visible: root.resetRoom > 0
+            anchors.right: parent.right
+            text: "Renews in"
+            color: root.secondary
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.bodySmall
           }
         }
 
@@ -189,12 +211,14 @@ Item {
             readonly property var line: root.windows[index] || null
             objectName: "windowLine"
             width: content.width
-            height: Math.max(windowLabel.implicitHeight, windowPercent.implicitHeight, meter.implicitHeight)
+            readonly property real lineHeight: Math.max(windowLabel.implicitHeight,
+                windowPercent.implicitHeight, meter.implicitHeight)
+            height: lineHeight + (lineAnnotation.visible ? lineAnnotation.implicitHeight + Style.space(2) : 0)
 
             Text {
               id: windowLabel
               objectName: "windowLabel"
-              anchors.verticalCenter: parent.verticalCenter
+              y: (windowLine.lineHeight - height) / 2
               width: root.columns.label
               text: windowLine.line ? windowLine.line.label : ""
               color: root.secondary
@@ -209,7 +233,7 @@ Item {
               id: meter
               objectName: "windowMeter"
               x: root.barX
-              anchors.verticalCenter: parent.verticalCenter
+              y: (windowLine.lineHeight - height) / 2
               width: root.barWidth
               percent: windowLine.line ? windowLine.line.percent : -1
               critical: !!(windowLine.line && windowLine.line.critical)
@@ -220,14 +244,14 @@ Item {
               id: windowPercent
               objectName: "windowPercent"
               x: root.barX + root.barWidth + root.gap
-              anchors.verticalCenter: parent.verticalCenter
+              y: (windowLine.lineHeight - height) / 2
               width: root.columns.percent
               horizontalAlignment: Text.AlignRight
               text: windowLine.line ? windowLine.line.percentText : ""
               color: windowLine.line && windowLine.line.critical ? Commons.Color.urgent : root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.body
-              font.weight: Font.Medium
+              font.weight: Font.DemiBold
               font.features: ({ "tnum": 1 })
               textFormat: Text.PlainText
               Accessible.ignored: true
@@ -235,16 +259,35 @@ Item {
 
             Text {
               objectName: "windowReset"
-              visible: root.columns.reset > 0
+              visible: root.resetRoom > 0
               anchors.right: parent.right
-              anchors.verticalCenter: parent.verticalCenter
+              y: (windowLine.lineHeight - height) / 2
               width: root.columns.reset
               horizontalAlignment: Text.AlignRight
               text: windowLine.line ? windowLine.line.resetText : ""
-              color: root.tertiary
+              color: root.secondary
               font.family: root.fontFamily
               font.pixelSize: Style.font.bodySmall
               font.features: ({ "tnum": 1 })
+              textFormat: Text.PlainText
+              Accessible.ignored: true
+            }
+
+            Text {
+              id: lineAnnotation
+              visible: text.length > 0
+              y: windowLine.lineHeight + Style.space(2)
+              width: parent.width
+              horizontalAlignment: Text.AlignRight
+              text: windowLine.line ? [
+                windowLine.line.critical ? "Critical" : windowLine.line.severity === "low" ? "Low quota" : "",
+                root.columns.stackedReset && windowLine.line.resetText
+                    ? (windowLine.line.resetText === "now" ? "Resets now" : "Resets in " + windowLine.line.resetText) : ""
+              ].filter(Boolean).join(" · ") : ""
+              color: windowLine.line && windowLine.line.critical ? Commons.Color.urgent : root.secondary
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.WordWrap
               textFormat: Text.PlainText
               Accessible.ignored: true
             }
@@ -266,20 +309,5 @@ Item {
       }
     }
 
-    Rectangle {
-      objectName: "rowBand"
-      width: parent.width
-      height: Style.space(4)
-      visible: !root.last
-      color: root.tones.floor
-    }
-
-    PanelSeparator {
-      objectName: "edgeRule"
-      width: parent.width
-      visible: !root.last
-      foreground: root.foreground
-      strength: Tokens.RIM
-    }
   }
 }
