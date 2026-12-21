@@ -17,7 +17,7 @@ It does not apply `XDG_CONFIG_HOME` to plugin discovery or `shell.json`.
   "schemaVersion": 1,
   "id": "othavi0.agent-bar",
   "name": "Agent Bar",
-  "version": "10.x.y",
+  "version": "11.x.y",
   "author": "othavi0",
   "license": "MIT",
   "description": "LLM quota monitor for Claude, Codex, Grok, and Antigravity.",
@@ -39,7 +39,7 @@ It does not apply `XDG_CONFIG_HOME` to plugin discovery or `shell.json`.
 }
 ```
 
-`version` (`10.x.y` above for illustration) always carries the exact
+`version` (`11.x.y` above for illustration) always carries the exact
 released version. `scripts/agent-bar-cut-release` bumps it in place at
 release time, directly in the repository root's own `manifest.json` —
 there is no build-time placeholder or separate assemble step to
@@ -99,8 +99,9 @@ tracks the popup owner across monitor-local bar instances because
 `activePopout` is local to each bar.
 
 `contentWidth` follows the viewport and `contentHeight` follows the content.
-The fitted panel clips a vertical native `Flickable`, uses `StopAtBounds`, and
-shows an as-needed scrollbar. Do not add custom wheel handling.
+The fitted panel clips one vertical native `Flickable` for the detail pane
+and one for the sidebar. Both use `StopAtBounds`; the pane shows an as-needed
+scrollbar. Do not add custom wheel handling.
 
 ## Commands
 

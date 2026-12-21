@@ -34,9 +34,8 @@ connection actions, update, and uninstall.
   of Agent Bar-authored motion as release gates.
 - `PROD-010`: Ship the QML, icons, scripts, and matching Rust helper as one
   versioned plugin bundle. Since git-plugin-distribution (2026-08-05), "the
-  bundle" is the distribution repository tree
-  (`othavi0/omarchy-agent-bar`, one append-only commit per release): the same
-  assembled tree is what CI pushes, what `omarchy plugin add` clones, and
+  bundle" is the root tree of `othavi0/omarchy-agent-bar` (append-only, one
+  `release:` commit per release): the same tree is what CI stamps, what `omarchy plugin add` clones, and
   what an installed plugin directory is a git checkout of.
 
 ## Non-goals
@@ -70,13 +69,14 @@ Refresh interval: 60 seconds
 Notifications: enabled
 ```
 
-- `PROD-020` (amended 2026-10-21): The popup rows and bar follow the
-  settings order.
+- `PROD-020` (amended 2026-10-21, 2026-12-14): The popup sidebar and the
+  bar follow the settings order.
 - `PROD-021`: Enabled providers remain visible when their CLI is missing.
 - `PROD-022`: Missing-CLI providers use a dimmed icon and an installation
   action; Agent Bar never installs the provider CLI.
 - `PROD-023` (amended 2026-10-21): Disabled providers disappear from the
-  bar and the popup rows but remain available in Settings.
+  bar and the popup sidebar but remain available in Settings. With every
+  provider disabled, the bar keeps one button that opens Settings.
 - `PROD-024`: **Retired** by the 2026-09-15 amendment. The v9 migration no
   longer exists.
 
@@ -85,21 +85,22 @@ Notifications: enabled
 ### Read quota
 
 1. The bar shows one compact chip per enabled provider.
-2. Left-clicking a chip opens the consolidated popup with that provider's
-   row open (amended 2026-10-21, `docs/specs/v10/amendments/2026-10-21-popup-overview-redesign-design.md`).
-3. The popup lists one row
-   per enabled provider with its plan, primary window, and typed
-   error/action state. The open row shows the other windows,
-   reset times, and the last-success age as a neutral caption while a
-   reading is retained (`UX-028`).
+2. Left-clicking a chip opens the consolidated popup on that provider's
+   detail (amended 2026-12-14, `docs/specs/v10/amendments/2026-12-14-provider-sidebar-design.md`).
+3. The popup sidebar lists the enabled providers. The detail pane shows the
+   selected provider's plan, every window with its reset time, its typed
+   error/action state, and the last-success age as a neutral caption while
+   a reading is retained (`UX-028`).
 4. Clicking the same chip closes the popup; clicking another chip opens
-   that provider's row without closing it.
+   that provider's detail without closing it.
 
 ### Refresh
 
 1. The service polls automatically using provider cache policy.
-2. The open row's Refresh action bypasses cache for that provider once.
-3. Middle-clicking any bar chip bypasses cache for all enabled providers once.
+2. The footer's `Refresh` button and a middle click on any bar chip bypass
+   cache for all enabled providers once.
+3. `Check again` (missing CLI) and `Retry` (rate limit, network, or provider
+   error) bypass cache for that provider once.
 4. Concurrent forced requests are coalesced without being discarded.
 
 ### Sign in
@@ -124,9 +125,11 @@ Notifications: enabled
 
 1. Settings shows installed plugin version and `Check for updates`.
 2. An available release shows its version, a release-notes link, a
-   marketplace-page link, and the command the user runs in a terminal:
-   `omarchy plugin update othavi0.agent-bar && omarchy-restart-shell`. The
-   plugin never runs it.
+   marketplace-page link, `Update to <version>`, and a fallback command for
+   a terminal:
+   `omarchy plugin update othavi0.agent-bar --yes && omarchy-restart-shell`.
+   After one confirmation, `Update to <version>` runs the Omarchy plugin
+   manager and then offers `Restart shell` (`UX-042`, `UX-043`).
 3. A plugin directory without `.git` (a pre-conversion install) cannot be
    fast-forwarded; the check reports `reinstallRequired` and Settings shows
    the remove-then-add migration instruction instead.

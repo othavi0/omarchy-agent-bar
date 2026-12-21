@@ -97,14 +97,15 @@ directory, and rescanning. Uninstall holds the shared exclusive maintenance
 lock only for the purge/preflight/handoff step, not for the delegated
 mutation itself.
 
-## Update check only
+## Update delegation
 
-The plugin has no equivalent handoff for update. A check runs only when
-the user clicks `Check for updates`; it only paints the maintenance state
-in Settings and never fetches, installs, or restarts the shell.
-`settings.json` has no `updates.automatic` toggle any more, because there
-is nothing left for it to gate. See
-[docs/specs/v10/amendments/2026-09-14-remove-update-execution-design.md](../specs/v10/amendments/2026-09-14-remove-update-execution-design.md).
+A check runs only when the user clicks `Check for updates`; it never fetches,
+installs, or restarts the shell. After the user confirms
+`Update to <version>`, `update apply` starts the detached unit
+`agent-bar-update-<txid>`, which runs `omarchy plugin update` and leaves the
+result for `update status`. The user restarts the shell. `settings.json` has
+no `updates.automatic` toggle, because nothing updates on a schedule. See
+[docs/specs/v10/amendments/2026-09-22-update-apply-detached-design.md](../specs/v10/amendments/2026-09-22-update-apply-detached-design.md).
 
 ## Uninstall
 

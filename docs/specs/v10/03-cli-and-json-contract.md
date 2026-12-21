@@ -127,6 +127,7 @@ Representative response:
           "windowMinutes": 300
         }
       ],
+      "resets": [],
       "lastSuccessAt": "2026-07-26T18:42:00Z",
       "error": null,
       "action": null
@@ -291,7 +292,8 @@ Collection availability and login availability are evaluated independently:
 | Collection attempted and payload invalid | either | `provider_error` / `retry` |
 
 Absence of a login-only executable never converts otherwise collectable data
-to `cli_missing`.
+to `cli_missing`. Only Claude reports `rate_limited` today; a 429 from another
+provider is a `provider_error`.
 
 ### Error and action
 
@@ -301,15 +303,16 @@ to `cli_missing`.
   "source": null,
   "plan": null,
   "windows": [],
+  "resets": [],
   "lastSuccessAt": null,
   "error": {
-    "message": "Grok CLI was not found.",
+    "message": "Codex collection executable was not found.",
     "retryable": false
   },
   "action": {
     "kind": "view_installation",
     "label": "Install guide",
-    "target": "https://x.ai/cli"
+    "target": "https://github.com/openai/codex"
   }
 }
 ```
@@ -336,7 +339,9 @@ view_installation
 - `CLI-018`: `config show` is read-only and returns canonical settings JSON.
 - `CLI-019`: A missing settings file returns defaults without creating it.
 - `CLI-020`: `config apply` accepts exactly one complete document.
-- `CLI-021`: Validation completes before the write lock or filesystem mutation.
+- `CLI-021`: Validation completes before the write lock is taken or the
+  settings file is touched. Opening the store may first create the empty
+  `maintenance.lock`.
 - `CLI-022`: Success returns the canonical stored document on stdout.
 - `CLI-023`: Failure leaves the previous file byte-for-byte intact.
 - `CLI-023A`: Successful `config show` and `config apply` write exactly one
@@ -578,8 +583,8 @@ before mutation. `uninstall` requires `false`; `uninstall purge` requires
 `true`. QML always uses the structured non-TTY document. Standard uninstall
 does not consume stdin until after its complete preflight has succeeded.
 
-Since the 2026-09-14 update-execution removal, `update` has no execution
-path to confirm at all: bare `update` prints usage to stderr pointing at
-`update check` and at the user-run `omarchy plugin update othavi0.agent-bar`,
+Bare `update` has no execution path to confirm: it prints usage to stderr
+naming `update check`, `update apply`, and the terminal fallback
+`omarchy plugin update othavi0.agent-bar --yes && omarchy-restart-shell`,
 and exits `3` without touching the network or the filesystem, on both TTY
 and non-TTY stdin. The typed UI never invokes bare `update`.

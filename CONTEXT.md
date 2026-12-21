@@ -10,27 +10,29 @@ A compact provider icon and percentage rendered by `BarWidget.qml`.
 
 **Consolidated popup**
 The single logical Agent Bar popup. It opens on one monitor and shows either
-the overview or Settings.
+the usage view or Settings, both as a sidebar beside a detail pane.
 
-**Overview**
-The popup view that lists every shown provider as a group. It starts with
-the groups; each group describes only its own provider.
+**Sidebar**
+The left column of the popup. It lists the enabled providers in bar order
+in the usage view, and the sections (Providers, General, About) in Settings.
+It shows icons only when the popup is narrow.
 
-**Provider group**
-One provider in the overview, on its own slab. A header line holds the
-icon, name, plan, note, and action buttons; under it every percentage
-window takes one line (label, bar, percentage, reset) in columns shared by
-every group. Nothing folds, and a group is never selected.
+**Provider detail**
+The selected provider, on the pane beside the sidebar. A header line holds
+the icon, name, plan, note, and action buttons; under it every percentage
+window takes one line (label, bar, percentage, reset). A chip opens the
+popup on its provider's detail.
 
-**Group actions**
-The one model list of a group's actions (`actionsFor`), drawn as tonal
-buttons on the group header. No key fires them.
+**Provider actions**
+The one model list of a provider's actions (`actionsFor`), drawn as tonal
+buttons on the detail header.
 
 **Settings**
-The popup view that edits the canonical Agent Bar settings draft.
+The popup view that edits the canonical Agent Bar settings draft. A dot in
+the sidebar marks a section with unsaved changes.
 
 **Maintenance**
-The Settings section for update and uninstall.
+The update and uninstall controls in the About section of Settings.
 
 ## Runtime
 
@@ -100,12 +102,14 @@ The mutable Settings UI copy. It is never persisted implicitly.
 A completed live provider collection used for cross-process singleflight and
 forced-refresh coalescing.
 
-**Transaction**
-A journaled setup/migration/update/uninstall operation with backup, staging,
-validation, commit, and rollback.
+**Maintenance gate**
+The cross-process lock in `$XDG_STATE_HOME/agent-bar/maintenance.lock`.
+Status and settings writes hold it shared; update and uninstall hold it
+exclusively.
 
-**Ownership evidence**
-The proof that permits Agent Bar to classify and remove one of its own files.
+**Update unit**
+The transient systemd user unit that runs the Omarchy plugin manager after the
+user confirms an update, and leaves its result in a state file.
 
 ## Terms to avoid
 

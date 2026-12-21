@@ -48,12 +48,16 @@ Each `BarWidget.qml` exists per monitor and owns:
   ownership);
 - rendering derived from the shared service.
 
-The consolidated popup shows an overview: one group per shown provider,
-with a header line (name, plan, note, actions) over one line per window,
-and a footer with the `Updated` status, the unit, and the `Refresh` and
-`Settings` buttons. `CoreView.actionsFor` is the one list of a group's
-actions, drawn as buttons. Only buttons take focus. The card fits its content,
-and only the rows (or the Settings body) scroll, and only on overflow.
+The consolidated popup is a sidebar beside a detail pane, over a pinned
+footer. In the usage view the sidebar lists the enabled providers and the
+pane shows the selected one: a header line (name, plan, note, actions) over
+one line per window. In Settings the sidebar lists its three sections. A
+chip opens the popup on its own provider. `CoreView.actionsFor` is the one
+list of a provider's actions, drawn as buttons. The usage footer shows the
+freshness of that provider and the `Refresh` and `Settings` buttons; the
+Settings footer holds `Back`, the change count, and the save controls. The
+card fits its content, and the sidebar and the pane scroll separately, only
+on overflow.
 Widgets do not own polling, provider state, settings persistence, or cache.
 
 `Service.qml` stays declarative by delegating its logic to four JS modules
@@ -72,11 +76,11 @@ coalescing), `CoreSettings.js` (draft and persisted settings flow),
 | `settings` | Strict settings schema, read-only show, atomic apply |
 | `cache` | Normalized cache, generation lock, singleflight |
 | `notifications` | Threshold transitions, dispatch, persisted deduplication |
-| `plugin` | Paths, ownership hashing, transactions, Omarchy, maintenance |
-| `support` | Atomic files, clock, filesystem, redaction |
+| `plugin` | Paths, bundle receipt and validation, Omarchy, update, uninstall |
+| `support` | Atomic files, clock, countdown, filesystem, maintenance gate, redaction |
 
-Provider adapters receive a narrow context for process, HTTP, filesystem,
-clock, and redaction. Claude may collect through HTTP, Grok through
+Provider adapters receive a narrow context for environment, process, HTTP,
+filesystem, and clock. Claude may collect through HTTP, Grok through
 authenticated billing HTTP (running `grok models` once to renew an expired
 token), Codex through the `codex app-server` JSON-RPC only, and Antigravity
 through its CLI. Adapters are not forced into a command-only abstraction.
@@ -96,16 +100,17 @@ process failures.
 Provider results are cached only after normalization. The cache contains no raw
 payload or credential.
 
-Every request records its start time. Under the cross-process lock, it rechecks
-per-provider generations:
+Every request records its start time, reads the cache once, collects the
+providers it cannot serve, and merges the results under the cross-process
+`status.lock`:
 
-- cache-use accepts a valid generation;
-- cache-bypass accepts only a live generation started no earlier than its
+- cache-use serves a row that is still fresh;
+- cache-bypass serves only a row whose collection started no earlier than its
   request;
+- two helper processes that run at the same time may both collect one
+  provider; a merge replaces only the providers it collected;
 - forced targets that reach the shared service during one active fetch are
-  unioned, with `all` dominating, into one later helper generation;
-- disjoint external helper calls serialize without treating different targets
-  as equivalent;
+  unioned, with `all` dominating, into one later helper run;
 - every successful live collection updates cache.
 
 `Service.qml` keeps `pendingForcedTargets`, not a boolean, so provider-only
@@ -202,8 +207,8 @@ lock.
   redirects disabled and authorization values redacted;
 - plain-text external strings;
 - output size and timeout limits;
-- archive traversal/link/device rejection;
-- restrictive settings/cache/journal permissions;
+- bundle path traversal/link/device rejection;
+- restrictive settings/cache/update-state permissions;
 - no credentials, raw provider data, account identifiers, or monetary data in
   UI, logs, cache, screenshots, or reports.
 

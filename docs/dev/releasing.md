@@ -79,7 +79,7 @@ Omarchy hosts; the release consumes that accepted evidence.
 
 ## Provenance
 
-The shipped `bin/agent-bar` is a 4 MB ELF that no source scan can inspect,
+The shipped `bin/agent-bar` is a 3 MB ELF that no source scan can inspect,
 so every release carries two independent proofs that it was built from the
 reviewed Rust source:
 
