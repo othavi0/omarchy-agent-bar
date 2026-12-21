@@ -40,7 +40,7 @@ RepoTestCase {
     var start = src.indexOf("RestartBanner {")
     verify(start > src.indexOf("id: stalledMessage"), "the banner sits under the stalled message")
     verify(start < src.indexOf("id: contentLoader"), "the banner sits above the provider content")
-    var block = src.substring(start, blockEnd(src, start))
+    var block = src.substring(start, closingBraceIndex(src, start))
     verify(block.indexOf("root.agentService.restartPending") >= 0)
     verify(block.indexOf('root.view !== "settings"') >= 0)
     verify(block.indexOf("!stalledMessage.visible") >= 0)

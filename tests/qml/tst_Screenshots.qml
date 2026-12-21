@@ -6,9 +6,6 @@ import "ServiceHarness.js" as ServiceHarness
 import "ViewHarness.js" as ViewHarness
 import "OverviewFixtures.js" as F
 
-// TEST-043: the evidence is the real Popup.qml with the real Service, drawn
-// against tests/qml/modules from deterministic fixtures. scripts/verify-v10-ui
-// creates the output directory; without it every capture fails.
 RepoTestCase {
   id: testCase
   name: "AgentBarScreenshots"

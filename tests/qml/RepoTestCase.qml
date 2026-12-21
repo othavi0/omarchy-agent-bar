@@ -1,7 +1,6 @@
 import QtQuick
 import QtTest
 
-// TestCase that can read repository files.
 TestCase {
   readonly property string repoRoot: String(Qt.resolvedUrl("../..")).replace("file://", "").replace(/\/$/, "")
 
@@ -12,8 +11,7 @@ TestCase {
     return String(xhr.responseText || "")
   }
 
-  // Index of the brace that closes the first block opened at or after start.
-  function blockEnd(src, start) {
+  function closingBraceIndex(src, start) {
     var open = src.indexOf("{", start)
     var depth = 0
     for (var i = open; i < src.length; i++) {

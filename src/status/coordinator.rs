@@ -204,7 +204,6 @@ where
         Ok(envelope)
     }
 
-    /// The status plus the provider's `Retry-After` instant, if it sent one.
     async fn collect_one(&self, id: ProviderId) -> (ProviderStatus, Option<OffsetDateTime>) {
         let adapter = adapter_for(id);
         let discovery = adapter
@@ -1168,8 +1167,6 @@ mod tests {
         }
     }
 
-    /// CACHE-PERF-01: a cold poll over N providers must take the wall time of
-    /// the slowest provider, not the sum of every provider's latency.
     #[tokio::test(start_paused = true)]
     async fn collect_runs_providers_concurrently_not_sequentially() {
         let dir = tempfile::tempdir().unwrap();
@@ -1248,8 +1245,6 @@ mod tests {
         );
     }
 
-    /// CACHE-PERF-02: one `collect()` over N providers writes the on-disk
-    /// cache once, bumping `revision` by exactly 1, not once per provider.
     #[tokio::test]
     async fn collect_writes_the_cache_once_per_poll_not_once_per_provider() {
         let dir = tempfile::tempdir().unwrap();

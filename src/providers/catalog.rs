@@ -132,7 +132,6 @@ impl ExecutionEnvironment {
     }
 }
 
-/// Catalog / discovery error.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CatalogError {
     InvalidGrokHome,

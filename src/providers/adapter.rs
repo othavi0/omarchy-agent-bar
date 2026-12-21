@@ -15,7 +15,6 @@ use super::process::{ProcessRunner, ProcessSpec};
 /// Boxed async collect future used by [`ProviderAdapter::collect`].
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// Narrow HTTP response for Claude (and future HTTP collectors).
 #[derive(Debug, Clone)]
 pub struct HttpResponse {
     pub status: u16,
@@ -94,7 +93,6 @@ pub trait HttpClient: Send + Sync {
     ) -> BoxFuture<'_, Result<HttpResponse, HttpError>>;
 }
 
-/// Capabilities exposed to provider adapters during collection.
 pub struct CollectionContext<'a> {
     pub env: &'a ExecutionEnvironment,
     pub clock: &'a dyn Clock,
@@ -156,17 +154,11 @@ impl std::fmt::Display for LoginError {
 
 impl std::error::Error for LoginError {}
 
-/// Exit mapping for delegated login (CLI-017).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoginOutcome {
-    /// Process exit code to return from `agent-bar login`.
     pub exit_code: i32,
 }
 
-/// Official login argv + best-effort IPC refresh after exit 0.
-///
-/// Refresh failure is ignored for exit status. Nonzero/signaled/invalid
-/// provider status never requests refresh.
 pub async fn run_login<R: ProcessRunner + ?Sized, I: ProcessRunner + ?Sized>(
     adapter: &dyn ProviderAdapter,
     discovery: &Discovery,
@@ -193,16 +185,19 @@ pub async fn run_login<R: ProcessRunner + ?Sized, I: ProcessRunner + ?Sized>(
         return Ok(LoginOutcome { exit_code: code });
     }
 
-    let provider_id = adapter.descriptor().id.as_str();
-    let refresh_spec = ProcessSpec::new(
+    refresh_bar_best_effort(adapter.descriptor().id, ipc_runner).await;
+
+    Ok(LoginOutcome { exit_code: 0 })
+}
+
+async fn refresh_bar_best_effort<I: ProcessRunner + ?Sized>(id: ProviderId, ipc_runner: &I) {
+    let spec = ProcessSpec::new(
         "omarchy-shell",
-        ["-q", "othavi0.agent-bar", "refresh", provider_id],
+        ["-q", "othavi0.agent-bar", "refresh", id.as_str()],
     )
     .with_timeout(std::time::Duration::from_secs(5))
     .with_max_output(64 * 1024);
-    let _ = ipc_runner.run(&refresh_spec).await;
-
-    Ok(LoginOutcome { exit_code: 0 })
+    let _ = ipc_runner.run(&spec).await;
 }
 
 /// Resolve the adapter for a closed provider id.

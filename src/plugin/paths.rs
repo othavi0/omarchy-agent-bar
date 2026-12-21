@@ -20,11 +20,9 @@ impl PathError {
     }
 }
 
-/// Resolved layout for plugin install and maintenance transactions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginPaths {
     pub home: PathBuf,
-    /// `$HOME/.config/omarchy/plugins/othavi0.agent-bar` — production install root.
     pub plugin_root: PathBuf,
     pub xdg_state: PathBuf,
     pub maintenance_lock: PathBuf,

@@ -127,7 +127,6 @@ Item {
       lanes[key].clearStall()
   }
 
-  // IPC refresh(providerId) — queue one cache-bypass provider refresh.
   function refresh(providerId) {
     var result = Core.refreshResult(providerId)
     if (result !== "ok")

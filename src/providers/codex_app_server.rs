@@ -244,8 +244,6 @@ async fn write_json_line<W: AsyncWrite + Unpin>(
     w.write_all(s.as_bytes()).await
 }
 
-/// Run the JSON-RPC handshake on generic streams, keeping timeout, sign-out,
-/// and hard failure apart.
 pub async fn run_appserver_protocol<R, W>(
     reader: R,
     mut writer: W,
@@ -417,7 +415,6 @@ where
     }
 }
 
-/// Spawn `exe app-server` with piped stdio, run the protocol, kill the child.
 pub async fn fetch_rate_limits_via_appserver(
     exe: &Path,
     version: &str,

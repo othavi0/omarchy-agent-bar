@@ -96,9 +96,6 @@ impl CacheStore {
         self.merge_providers(vec![(id, entry)])
     }
 
-    /// Merge every entry from one poll in a single load-modify-write: one
-    /// file lock, one `revision` bump, one atomic replace, however many
-    /// providers were collected.
     pub fn merge_providers(
         &self,
         entries: Vec<(ProviderId, CachedProvider)>,

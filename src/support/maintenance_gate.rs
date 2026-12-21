@@ -73,8 +73,6 @@ impl MaintenanceGate {
     }
 }
 
-/// Creates the parent directory, then opens a file used only to hold an
-/// advisory lock.
 pub fn create_lock_file(path: &Path) -> io::Result<File> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

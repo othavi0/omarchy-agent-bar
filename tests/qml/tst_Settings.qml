@@ -345,14 +345,14 @@ RepoTestCase {
     var src = read("Popup.qml")
     var flick = src.indexOf("Flickable {")
     verify(flick > 0)
-    var flickEnd = blockEnd(src, flick)
+    var flickEnd = closingBraceIndex(src, flick)
     var footer = src.indexOf("SettingsFooter {")
     verify(footer > flickEnd, "the footer sits after the Flickable, never inside the scrolled content")
     verify(src.substring(flick, flickEnd).indexOf("anchors.bottom: footerArea.top") >= 0,
            "the scroll surface stops above the footer")
     verify(src.substring(flick, flickEnd).indexOf("contentMargins") < 0)
     var measured = src.indexOf("readonly property int measuredBodyHeight")
-    verify(src.substring(measured, blockEnd(src, measured)).indexOf("footerArea.implicitHeight") >= 0,
+    verify(src.substring(measured, closingBraceIndex(src, measured)).indexOf("footerArea.implicitHeight") >= 0,
            "the popup height budgets the footer")
     verify(src.indexOf("list = list.concat(settingsFooter.collectFocusTargets())") >= 0)
     verify(src.indexOf("Binding on tab { value: root.settingsTab }") >= 0,

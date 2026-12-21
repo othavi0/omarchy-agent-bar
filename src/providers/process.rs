@@ -66,7 +66,6 @@ impl ProcessSpec {
     }
 }
 
-/// Captured process output after redaction of controls/ANSI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessOutput {
     pub exit_code: Option<i32>,
@@ -124,7 +123,6 @@ impl ProcessRunner for TokioProcessRunner {
     }
 }
 
-/// Execute `spec` without a shell, enforcing timeout and output caps.
 pub async fn run_process(spec: &ProcessSpec) -> Result<ProcessOutput, ProcessError> {
     let program_name = spec
         .program

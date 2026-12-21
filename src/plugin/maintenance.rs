@@ -788,9 +788,6 @@ mod tests {
         assert!(doc.latest_compatible.is_none());
     }
 
-    /// A probe reporting an installed Quickshell older than the receipt's
-    /// minimum must never offer the release, even though the receipt itself
-    /// is newer (BUNDLE-021 compatibility gate).
     #[test]
     fn update_check_below_minimum_quickshell_yields_no_offer() {
         let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {

@@ -30,7 +30,6 @@ function buttonsWithText(root, texts) {
   })
 }
 
-// The product never shows money (CLAUDE.md, Product boundaries).
 function containsMoneyCopy(text) {
   return /(?:\bBRL\b|\$|USD|EUR|GBP|\bspend\b|\bbalance\b|\bcredits?\b|\bcost\b|\bprice\b|\bcurrency\b)/i.test(String(text || ""))
 }
