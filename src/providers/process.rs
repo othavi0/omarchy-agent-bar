@@ -274,7 +274,7 @@ mod tests {
             Err(_) => true,
             Ok(stat) => stat
                 .rsplit_once(") ")
-                .is_some_and(|(_, rest)| rest.starts_with('Z')),
+                .is_some_and(|(_, rest)| rest.starts_with(['Z', 'X'])),
         }
     }
 
