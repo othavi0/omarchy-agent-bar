@@ -2295,8 +2295,21 @@ mod tests {
         assert!(matches!(result, ProviderResult::NetworkError { .. }));
     }
 
+    /// `install` opens the target for writing in its own process. A write
+    /// handle opened here can leak into a child another test forks, and Linux
+    /// then refuses to execute the script with ETXTBSY.
+    fn install_fake_exe(exe: &Path, script: &str) {
+        let source = exe.with_extension("src");
+        std::fs::write(&source, script).expect("write fake script");
+        let status = std::process::Command::new("install")
+            .args(["-m", "755"])
+            .args([source.as_path(), exe])
+            .status()
+            .expect("run install");
+        assert!(status.success());
+    }
+
     fn write_fake_codex_unauthenticated(dir: &Path) -> std::path::PathBuf {
-        use std::os::unix::fs::PermissionsExt;
         let exe = dir.join("codex");
         let script = r#"#!/usr/bin/env bash
 # Fake Codex app-server: signed-out account.
@@ -2309,8 +2322,7 @@ while IFS= read -r line; do
   esac
 done
 "#;
-        std::fs::write(&exe, script).expect("write fake codex");
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        install_fake_exe(&exe, script);
         exe
     }
 
@@ -2359,7 +2371,6 @@ done
     }
 
     fn write_fake_codex_without_app_server(dir: &Path) -> std::path::PathBuf {
-        use std::os::unix::fs::PermissionsExt;
         let exe = dir.join("codex");
         // A pre-app-server Codex build: it does not recognize the
         // `app-server` subcommand, prints usage, and exits non-zero without
@@ -2369,8 +2380,7 @@ echo "error: unrecognized subcommand 'app-server'" >&2
 echo "Usage: codex [OPTIONS] [COMMAND]"
 exit 2
 "#;
-        std::fs::write(&exe, script).expect("write fake codex");
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        install_fake_exe(&exe, script);
         exe
     }
 
