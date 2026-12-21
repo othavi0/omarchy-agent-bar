@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "pluginId": "othavi0.agent-bar",
-  "version": "11.0.9",
+  "version": "11.0.10",
   "target": "x86_64-unknown-linux-gnu",
   "omarchyContract": 1,
   "minimumQuickshellVersion": "0.3.0",
-  "sourceCommit": "a3701ced7a8ed1033103442d31b629cfad112eca",
-  "buildRun": "https://github.com/othavi0/omarchy-agent-bar/actions/runs/46644689748",
+  "sourceCommit": "e6eab414cbb712719c09463b290b801a26cdf568",
+  "buildRun": "https://github.com/othavi0/omarchy-agent-bar/actions/runs/50907167352",
   "files": [
     {
       "path": "BarWidget.qml",
@@ -40,8 +40,8 @@
     },
     {
       "path": "CoreView.js",
-      "sha256": "69bba6ecf0bb3c9c3d0c72d77398ed293100a564fbca04f49b5e59d963b9a520",
-      "size": 30654,
+      "sha256": "06f34bf0ce2967b9f123c3c003b84147331a81dd2d6546b3c28774d66a308eb3",
+      "size": 30450,
       "mode": "0644"
     },
     {
@@ -70,8 +70,8 @@
     },
     {
       "path": "Service.qml",
-      "sha256": "8493e702de8c88a052c11eb00d81437b35f98b8b32380cb676a1051ae5763a22",
-      "size": 29369,
+      "sha256": "f17e52a870cf9a0179abb4b27592565c5af82091d8b2075247a9b49934a9011c",
+      "size": 28904,
       "mode": "0644"
     },
     {
@@ -82,8 +82,8 @@
     },
     {
       "path": "bin/agent-bar",
-      "sha256": "6ecd93cd4763eeaf014b5351b86c9c936f35142e4aa982773b54153b029aca40",
-      "size": 3040504,
+      "sha256": "d51f7bbc859281a9b4a30ce49602ec6aa457d1fbbdc666854a46ecbae0aad084",
+      "size": 3026720,
       "mode": "0755"
     },
     {
@@ -106,8 +106,8 @@
     },
     {
       "path": "components/HelperLane.qml",
-      "sha256": "dfbe75a5771729f6d5bff171142ca72ccf88db11b8540842250c818bf97af006",
-      "size": 3037,
+      "sha256": "da7f09dafb2a8e8938c321df5e6b9d939ebbde35eb8c2802e297a5baec93773a",
+      "size": 2981,
       "mode": "0644"
     },
     {
@@ -214,8 +214,8 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "432561c0eb73cfbf52ede1817a6e27aa9382bf628a1ae117ff90c8161dee1d88",
-      "size": 627,
+      "sha256": "159a88aad6b7f9280057ce916f942b4ba8677d4a3a6120ab41facc1a863cf393",
+      "size": 628,
       "mode": "0644"
     },
     {

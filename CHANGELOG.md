@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [11.0.10] - 2026-12-21
+
+### Changed
+
+- chore: remove stray shell output file
+- refactor: let names replace comments
+- refactor: merge duplicate helpers and test code
+- chore: drop unused deps, re-exports, fixtures
+- refactor: drop unreachable helper code
+
 ## [11.0.9] - 2026-12-01
 
 ### Changed
