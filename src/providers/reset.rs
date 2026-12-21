@@ -365,8 +365,6 @@ mod tests {
             stdout: stdout.to_owned(),
             stderr: String::new(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         })
     }
 
@@ -409,7 +407,6 @@ mod tests {
     fn ok(body: &[u8]) -> Result<HttpResponse, HttpError> {
         Ok(HttpResponse {
             status: 200,
-            final_url: "https://api.anthropic.com/x".into(),
             body: body.to_vec(),
             retry_after: None,
         })
@@ -613,7 +610,6 @@ mod tests {
         let http = scripted_http(
             Ok(HttpResponse {
                 status: 500,
-                final_url: "https://api.anthropic.com/x".into(),
                 body: b"{}".to_vec(),
                 retry_after: None,
             }),
@@ -899,7 +895,6 @@ mod tests {
             ok(CLAIMABLE_USAGE_BODY),
             Ok(HttpResponse {
                 status: 401,
-                final_url: "https://api.anthropic.com/x".into(),
                 body: b"{}".to_vec(),
                 retry_after: None,
             }),

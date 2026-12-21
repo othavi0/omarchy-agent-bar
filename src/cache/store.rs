@@ -26,14 +26,6 @@ impl CachePaths {
             lock: root.join("status.lock"),
         }
     }
-
-    pub fn default_xdg() -> Self {
-        let base = std::env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-            .unwrap_or_else(|| PathBuf::from(".cache"));
-        Self::from_cache_home(base)
-    }
 }
 
 #[derive(Debug)]
@@ -79,10 +71,6 @@ impl CacheStore {
         Self { paths, gate }
     }
 
-    pub fn paths(&self) -> &CachePaths {
-        &self.paths
-    }
-
     /// Load cache document. Missing file → empty. Corrupt → quarantine + empty.
     pub fn load(&self) -> Result<CacheDocument, CacheStoreError> {
         match fs::read(&self.paths.document) {
@@ -103,9 +91,8 @@ impl CacheStore {
         &self,
         id: ProviderId,
         entry: CachedProvider,
-        now: OffsetDateTime,
     ) -> Result<CacheDocument, CacheStoreError> {
-        self.merge_providers(vec![(id, entry)], now)
+        self.merge_providers(vec![(id, entry)])
     }
 
     /// Merge every entry from one poll in a single load-modify-write: one
@@ -114,7 +101,6 @@ impl CacheStore {
     pub fn merge_providers(
         &self,
         entries: Vec<(ProviderId, CachedProvider)>,
-        _now: OffsetDateTime,
     ) -> Result<CacheDocument, CacheStoreError> {
         if entries.is_empty() {
             return self.load();
@@ -280,9 +266,7 @@ mod tests {
             now,
             std::time::Duration::from_secs(300),
         );
-        store
-            .merge_provider(ProviderId::Claude, claude, now)
-            .unwrap();
+        store.merge_provider(ProviderId::Claude, claude).unwrap();
         let codex_status = ProviderStatus::ready(
             ProviderId::Codex,
             "Codex",
@@ -293,7 +277,7 @@ mod tests {
         )
         .unwrap();
         let codex = entry_from_status(codex_status, now, now, std::time::Duration::from_secs(90));
-        let doc = store.merge_provider(ProviderId::Codex, codex, now).unwrap();
+        let doc = store.merge_provider(ProviderId::Codex, codex).unwrap();
         assert_eq!(doc.revision, 2);
         assert!(doc.providers.contains_key("claude"));
         assert!(doc.providers.contains_key("codex"));
@@ -546,9 +530,7 @@ mod tests {
         )
         .unwrap();
         let entry = entry_from_status(status, now, now, std::time::Duration::from_secs(300));
-        store
-            .merge_provider(ProviderId::Claude, entry, now)
-            .unwrap();
+        store.merge_provider(ProviderId::Claude, entry).unwrap();
         let doc = store.load().unwrap();
         let entry = doc.get(ProviderId::Claude).expect("claude entry loads");
         assert_eq!(
@@ -585,9 +567,7 @@ mod tests {
             now,
             std::time::Duration::from_secs(300),
         );
-        let err = store
-            .merge_provider(ProviderId::Claude, entry, now)
-            .unwrap_err();
+        let err = store.merge_provider(ProviderId::Claude, entry).unwrap_err();
         assert!(matches!(err, CacheStoreError::MaintenanceBlocked));
         drop(exclusive);
     }

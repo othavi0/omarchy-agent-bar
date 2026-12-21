@@ -346,8 +346,6 @@ mod tests {
             stdout: stdout.to_owned(),
             stderr: stderr.to_owned(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         })
     }
 
@@ -374,8 +372,6 @@ mod tests {
             stdout: String::new(),
             stderr: String::new(),
             timed_out: true,
-            stdout_truncated: false,
-            stderr_truncated: false,
         })
     }
 

@@ -15,47 +15,6 @@ use super::v2_map::{
 };
 use super::{Discovery, ProviderDescriptor};
 
-fn classify_cli_failure(
-    out: &ProcessOutput,
-    descriptor: &'static ProviderDescriptor,
-    login_available: bool,
-    ansi_aware: bool,
-    markers: &[&str],
-    unauthenticated_message: &str,
-    generic_message: &str,
-) -> ProviderResult {
-    let (stdout, stderr) = if ansi_aware {
-        (
-            strip_ansi_and_controls(&out.stdout).to_ascii_lowercase(),
-            strip_ansi_and_controls(&out.stderr).to_ascii_lowercase(),
-        )
-    } else {
-        (
-            out.stdout.to_ascii_lowercase(),
-            out.stderr.to_ascii_lowercase(),
-        )
-    };
-    if markers
-        .iter()
-        .any(|m| stdout.contains(m) || stderr.contains(m))
-    {
-        return unauthenticated(
-            descriptor.id,
-            descriptor.display_name,
-            unauthenticated_message,
-            login_available,
-            descriptor.installation_url,
-            false,
-        );
-    }
-    ProviderResult::ProviderError {
-        id: descriptor.id,
-        name: descriptor.display_name.to_owned(),
-        message: generic_message.to_owned(),
-        retryable: false,
-    }
-}
-
 pub const GROK_BILLING_URL: &str = "https://cli-chat-proxy.grok.com/v1/billing?format=credits";
 pub const GROK_MONTHLY_BILLING_URL: &str = "https://cli-chat-proxy.grok.com/v1/billing";
 
@@ -161,8 +120,7 @@ impl ProviderAdapter for GrokAdapter {
             .await
             {
                 Ok(resp) if (200..300).contains(&resp.status) => {
-                    let _ = resp.final_url;
-                    let credits = grok_from_billing_json(&resp.body, now, login);
+                    let credits = grok_from_billing_json(&resp.body, now);
                     match &credits {
                         ProviderResult::Ready { windows, .. } if windows.is_empty() => {
                             grok_monthly_fallback(context, &headers, max_body, now, login, credits)
@@ -198,7 +156,7 @@ async fn grok_monthly_fallback(
         Ok(resp) if resp.status < 500 => return credits,
         other => return http_failure(&GROK, "billing", login, other, true),
     };
-    let monthly = grok_from_billing_json(&resp.body, now, login);
+    let monthly = grok_from_billing_json(&resp.body, now);
     match (monthly, credits) {
         (
             ProviderResult::Ready {
@@ -492,7 +450,6 @@ impl ProviderAdapter for ClaudeAdapter {
             .await
             {
                 Ok(resp) if (200..300).contains(&resp.status) => {
-                    let _ = resp.final_url;
                     claude_from_usage_json(&resp.body, context.clock.now_utc(), creds.plan, login)
                 }
                 Ok(resp) if resp.status == 429 => ProviderResult::RateLimited {
@@ -833,15 +790,22 @@ fn antigravity_logged_out(out: &ProcessOutput) -> bool {
 /// logged-out banner on stdout/stderr is the only signal trusted here;
 /// anything else is a fixed provider error that echoes no provider output.
 fn classify_antigravity_failure(out: &ProcessOutput, login_available: bool) -> ProviderResult {
-    classify_cli_failure(
-        out,
-        &ANTIGRAVITY,
-        login_available,
-        true,
-        &["not signed in"],
-        "Antigravity is not authenticated.",
-        "Antigravity usage command failed.",
-    )
+    if antigravity_logged_out(out) {
+        return unauthenticated(
+            ProviderId::Antigravity,
+            ANTIGRAVITY.display_name,
+            "Antigravity is not authenticated.",
+            login_available,
+            ANTIGRAVITY.installation_url,
+            false,
+        );
+    }
+    ProviderResult::ProviderError {
+        id: ProviderId::Antigravity,
+        name: ANTIGRAVITY.display_name.to_owned(),
+        message: "Antigravity usage command failed.".to_owned(),
+        retryable: false,
+    }
 }
 
 #[cfg(test)]
@@ -857,16 +821,6 @@ impl crate::support::FileSystem for MapFileSystem {
             .get(path)
             .cloned()
             .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "missing"))
-    }
-
-    fn metadata(&self, path: &std::path::Path) -> std::io::Result<crate::support::FileMetadata> {
-        let bytes = self.read(path)?;
-        Ok(crate::support::FileMetadata {
-            len: bytes.len() as u64,
-            modified: None,
-            is_dir: false,
-            is_symlink: false,
-        })
     }
 }
 
@@ -946,8 +900,6 @@ mod tests {
             stdout: stdout.to_owned(),
             stderr: stderr.to_owned(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         }
     }
 
@@ -955,7 +907,6 @@ mod tests {
     async fn claude_500_with_auth_wording_is_not_unauthenticated() {
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 500,
-            final_url: CLAUDE_USAGE_URL.into(),
             body: br#"{"error":"authorization server unavailable"}"#.to_vec(),
             retry_after: None,
         }));
@@ -978,7 +929,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/claude"));
         let result = CLAUDE_ADAPTER.collect(&ctx, &discovery).await;
@@ -1000,7 +950,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http,
-            plugin_root: None,
         };
         let discovery = Discovery {
             collection: CollectionAvailability::Missing,
@@ -1029,7 +978,6 @@ mod tests {
         let body = br#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","end":"2026-09-25T21:10:59.543182Z"},"productUsage":[{"product":"GrokBuild","usagePercent":7.0}]}}"#;
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: GROK_BILLING_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }));
@@ -1058,13 +1006,11 @@ mod tests {
         let http = scripted_pair(
             HttpResponse {
                 status: 200,
-                final_url: GROK_BILLING_URL.into(),
                 body: credits.to_vec(),
                 retry_after: None,
             },
             Ok(HttpResponse {
                 status: 200,
-                final_url: GROK_MONTHLY_BILLING_URL.into(),
                 body: monthly.to_vec(),
                 retry_after: None,
             }),
@@ -1092,7 +1038,6 @@ mod tests {
         let http = scripted_pair(
             HttpResponse {
                 status: 200,
-                final_url: GROK_BILLING_URL.into(),
                 body: credits.to_vec(),
                 retry_after: None,
             },
@@ -1112,13 +1057,11 @@ mod tests {
         let http = scripted_pair(
             HttpResponse {
                 status: 200,
-                final_url: GROK_BILLING_URL.into(),
                 body: credits.to_vec(),
                 retry_after: None,
             },
             Ok(HttpResponse {
                 status: 503,
-                final_url: GROK_MONTHLY_BILLING_URL.into(),
                 body: b"{}".to_vec(),
                 retry_after: None,
             }),
@@ -1144,13 +1087,11 @@ mod tests {
             let http = scripted_pair(
                 HttpResponse {
                     status: 200,
-                    final_url: GROK_BILLING_URL.into(),
                     body: credits.to_vec(),
                     retry_after: None,
                 },
                 Ok(HttpResponse {
                     status,
-                    final_url: GROK_MONTHLY_BILLING_URL.into(),
                     body: b"{}".to_vec(),
                     retry_after: None,
                 }),
@@ -1174,13 +1115,11 @@ mod tests {
         let http = scripted_pair(
             HttpResponse {
                 status: 200,
-                final_url: GROK_BILLING_URL.into(),
                 body: credits.to_vec(),
                 retry_after: None,
             },
             Ok(HttpResponse {
                 status: 200,
-                final_url: GROK_MONTHLY_BILLING_URL.into(),
                 body: monthly.to_vec(),
                 retry_after: None,
             }),
@@ -1205,13 +1144,11 @@ mod tests {
         let http = scripted_pair(
             HttpResponse {
                 status: 200,
-                final_url: GROK_BILLING_URL.into(),
                 body: credits.to_vec(),
                 retry_after: None,
             },
             Ok(HttpResponse {
                 status: 200,
-                final_url: GROK_MONTHLY_BILLING_URL.into(),
                 body: monthly.to_vec(),
                 retry_after: None,
             }),
@@ -1233,7 +1170,6 @@ mod tests {
         let body = include_bytes!("../../tests/fixtures/providers/grok/billing-weekly.json");
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: GROK_BILLING_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }));
@@ -1249,7 +1185,6 @@ mod tests {
     async fn grok_500_with_auth_wording_is_not_unauthenticated() {
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 500,
-            final_url: GROK_BILLING_URL.into(),
             body: br#"{"error":"authorization server unavailable"}"#.to_vec(),
             retry_after: None,
         }));
@@ -1263,7 +1198,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = Discovery {
             collection: CollectionAvailability::Missing,
@@ -1293,7 +1227,6 @@ mod tests {
         let body = br#"{"five_hour":{"utilization":10.0,"resets_at":"2026-07-26T22:00:00Z"}}"#;
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: CLAUDE_USAGE_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }));
@@ -1302,8 +1235,6 @@ mod tests {
             stdout: String::new(),
             stderr: String::new(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         });
         let mut fs = MapFileSystem::default();
         let cred_path = std::path::PathBuf::from("/home/u/.claude/.credentials.json");
@@ -1324,7 +1255,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/claude"));
         let result = CLAUDE_ADAPTER.collect(&ctx, &discovery).await;
@@ -1362,8 +1292,6 @@ mod tests {
             stdout: String::new(),
             stderr: String::new(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         });
         let mut fs = MapFileSystem::default();
         fs.files.insert(
@@ -1382,7 +1310,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/claude"));
         let result = CLAUDE_ADAPTER.collect(&ctx, &discovery).await;
@@ -1396,7 +1323,6 @@ mod tests {
             responses: Mutex::new(vec![
                 Ok(HttpResponse {
                     status: 200,
-                    final_url: CLAUDE_USAGE_URL.into(),
                     body: body.to_vec(),
                     retry_after: None,
                 }),
@@ -1424,7 +1350,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/claude"));
         let result = CLAUDE_ADAPTER.collect(&ctx, &discovery).await;
@@ -1455,7 +1380,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/claude"));
         let result = CLAUDE_ADAPTER.collect(&ctx, &discovery).await;
@@ -1487,7 +1411,6 @@ mod tests {
             fs,
             process,
             http,
-            plugin_root: None,
         }
     }
 
@@ -1506,7 +1429,6 @@ mod tests {
             include_bytes!("../../tests/fixtures/providers/claude/usage-with-cedar-ember.json");
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: CLAUDE_USAGE_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }));
@@ -1552,7 +1474,6 @@ mod tests {
         let body = br#"{"five_hour":{"utilization":9.0},"cedar_ember":{"eligible":false},"juniper_tide":{"eligible":false,"available":false}}"#;
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: CLAUDE_USAGE_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }));
@@ -1578,7 +1499,6 @@ mod tests {
         let body = br#"{"five_hour":{"utilization":9.0}}"#;
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: CLAUDE_USAGE_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }));
@@ -1613,7 +1533,6 @@ mod tests {
         let body = br#"{"five_hour":{"utilization":9.0}}"#;
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: CLAUDE_USAGE_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }));
@@ -1687,8 +1606,6 @@ mod tests {
             stdout: String::new(),
             stderr: String::new(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         })
     }
 
@@ -1697,7 +1614,6 @@ mod tests {
         let body = include_bytes!("../../tests/fixtures/providers/grok/billing-weekly.json");
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: GROK_BILLING_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }));
@@ -1711,7 +1627,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = Discovery {
             collection: CollectionAvailability::Missing,
@@ -1758,7 +1673,6 @@ mod tests {
     async fn grok_billing_401_unauthenticated() {
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 401,
-            final_url: GROK_BILLING_URL.into(),
             body: br#"{"error":"unauthorized"}"#.to_vec(),
             retry_after: None,
         }));
@@ -1772,7 +1686,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = Discovery {
             collection: CollectionAvailability::Missing,
@@ -1828,16 +1741,6 @@ mod tests {
                 None => Err(std::io::Error::new(std::io::ErrorKind::NotFound, "missing")),
             }
         }
-
-        fn metadata(&self, path: &Path) -> std::io::Result<crate::support::FileMetadata> {
-            let bytes = self.read(path)?;
-            Ok(crate::support::FileMetadata {
-                len: bytes.len() as u64,
-                modified: None,
-                is_dir: false,
-                is_symlink: false,
-            })
-        }
     }
 
     fn grok_auth_json(key: &str, expires_at: &str) -> Vec<u8> {
@@ -1863,7 +1766,6 @@ mod tests {
         let body = include_bytes!("../../tests/fixtures/providers/grok/billing-weekly.json");
         ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: GROK_BILLING_URL.into(),
             body: body.to_vec(),
             retry_after: None,
         }))
@@ -1905,7 +1807,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let exe = Path::new("/home/u/.grok/bin/grok");
         let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -1967,7 +1868,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let result = GROK_ADAPTER.collect(&ctx, &grok_no_exe()).await;
         assert!(process.calls().is_empty(), "no exe, no process");
@@ -1996,8 +1896,6 @@ mod tests {
                 stdout: String::new(),
                 stderr: String::new(),
                 timed_out: true,
-                stdout_truncated: false,
-                stderr_truncated: false,
             }),
         ] {
             let http = grok_billing_ok();
@@ -2017,7 +1915,6 @@ mod tests {
                 fs: &fs,
                 process: &process,
                 http: &http,
-                plugin_root: None,
             };
             let exe = Path::new("/home/u/.grok/bin/grok");
             let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -2065,7 +1962,6 @@ mod tests {
                 fs: &fs,
                 process: &process,
                 http: &http,
-                plugin_root: None,
             };
             let exe = Path::new("/home/u/.grok/bin/grok");
             let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -2107,7 +2003,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let exe = Path::new("/srv/grok-home/bin/grok");
         let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -2142,7 +2037,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let exe = Path::new("/home/u/.grok/bin/grok");
         let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -2163,7 +2057,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let exe = Path::new("/home/u/.grok/bin/grok");
         let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -2191,7 +2084,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let result = GROK_ADAPTER.collect(&ctx, &grok_no_exe()).await;
         assert!(http.last_url.lock().unwrap().is_none());
@@ -2222,7 +2114,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let result = GROK_ADAPTER.collect(&ctx, &grok_no_exe()).await;
         assert!(http.last_url.lock().unwrap().is_none());
@@ -2259,7 +2150,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let exe = Path::new("/home/u/.grok/bin/grok");
         let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -2305,7 +2195,6 @@ mod tests {
                 fs: &fs,
                 process: &process,
                 http: &http,
-                plugin_root: None,
             };
             let exe = Path::new("/home/u/.grok/bin/grok");
             let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -2354,7 +2243,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let exe = Path::new("/home/u/.grok/bin/grok");
         let result = GROK_ADAPTER.collect(&ctx, &discovery_with_exe(exe)).await;
@@ -2379,7 +2267,6 @@ mod tests {
                 fs: &fs,
                 process: &process,
                 http: &http,
-                plugin_root: None,
             };
             let result = GROK_ADAPTER.collect(&ctx, &grok_no_exe()).await;
             match result {
@@ -2409,7 +2296,6 @@ mod tests {
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/grok"));
         let result = GROK_ADAPTER.collect(&ctx, &discovery).await;
@@ -2461,7 +2347,6 @@ done
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(&exe);
         let result = CODEX_ADAPTER.collect(&ctx, &discovery).await;
@@ -2520,7 +2405,6 @@ exit 2
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(&exe);
         let result = CODEX_ADAPTER.collect(&ctx, &discovery).await;
@@ -2562,7 +2446,6 @@ exit 2
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/agy"));
         let result = ANTIGRAVITY_ADAPTER.collect(&ctx, &discovery).await;
@@ -2609,7 +2492,6 @@ exit 2
     fn antigravity_reachable_http() -> ScriptedHttpClient {
         ScriptedHttpClient::single(Ok(HttpResponse {
             status: 404,
-            final_url: ANTIGRAVITY_REACHABILITY_URL.to_owned(),
             body: Vec::new(),
             retry_after: None,
         }))
@@ -2636,7 +2518,6 @@ exit 2
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/agy"));
         let result = ANTIGRAVITY_ADAPTER.collect(&ctx, &discovery).await;
@@ -2668,8 +2549,6 @@ exit 2
             stdout: stdout.to_owned(),
             stderr: String::new(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         }
     }
 
@@ -2738,7 +2617,6 @@ exit 2
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = discovery_with_exe(Path::new("/usr/bin/agy"));
         let _ = ANTIGRAVITY_ADAPTER.collect(&ctx, &discovery).await;
@@ -2791,8 +2669,6 @@ exit 2
             stdout: String::new(),
             stderr: String::new(),
             timed_out: true,
-            stdout_truncated: false,
-            stderr_truncated: false,
         })
         .await;
         match result {
@@ -2865,8 +2741,6 @@ exit 2
             stdout: String::new(),
             stderr: String::new(),
             timed_out: true,
-            stdout_truncated: false,
-            stderr_truncated: false,
         })
         .await;
         assert_eq!(calls, 1);
@@ -2928,8 +2802,6 @@ exit 2
             stdout: String::new(),
             stderr: String::new(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         });
         let http = ScriptedHttpClient::default();
         let fs = MapFileSystem::default();
@@ -2945,7 +2817,6 @@ exit 2
             fs: &fs,
             process: &process,
             http: &http,
-            plugin_root: None,
         };
         let discovery = Discovery {
             collection: CollectionAvailability::Missing,

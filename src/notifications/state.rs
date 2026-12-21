@@ -37,13 +37,6 @@ pub enum NotificationLevel {
 }
 
 impl NotificationLevel {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Warning => "warning",
-            Self::Critical => "critical",
-        }
-    }
-
     pub fn from_used_percent(used: f64) -> Option<Self> {
         if used >= CRITICAL_USED_PERCENT {
             Some(Self::Critical)

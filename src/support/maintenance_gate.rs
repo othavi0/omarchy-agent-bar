@@ -1,6 +1,6 @@
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use fs2::FileExt;
@@ -47,10 +47,6 @@ impl MaintenanceGate {
             .truncate(false)
             .open(&path)?;
         Ok(Self { path })
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 
     pub fn lock_shared(&self) -> io::Result<SharedMaintenanceGuard> {

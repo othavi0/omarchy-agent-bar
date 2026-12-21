@@ -1,14 +1,20 @@
 //! BUNDLE-021
 
-use agent_bar::plugin::maintenance::UpdateCheckDocument;
+use agent_bar::plugin::maintenance::{MaintenanceError, UpdateCheckDocument};
 
 fn fixture_dir() -> std::path::PathBuf {
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/update-check")
 }
 
+fn parse(raw: &[u8]) -> Result<UpdateCheckDocument, MaintenanceError> {
+    let doc: UpdateCheckDocument = serde_json::from_slice(raw)?;
+    doc.validate()?;
+    Ok(doc)
+}
+
 fn fixture(name: &str) -> UpdateCheckDocument {
     let raw = std::fs::read(fixture_dir().join(name)).expect("read fixture");
-    UpdateCheckDocument::parse_json(&raw).expect("fixture must satisfy the real validator")
+    parse(&raw).expect("fixture must satisfy the real validator")
 }
 
 #[test]
@@ -22,8 +28,8 @@ fn fixtures_are_exact_update_check_stdout() {
             .expect("fixture name")
             .to_string();
         let raw = std::fs::read(&path).expect("read fixture");
-        let doc = UpdateCheckDocument::parse_json(&raw)
-            .unwrap_or_else(|e| panic!("{name} must satisfy the real validator: {e}"));
+        let doc =
+            parse(&raw).unwrap_or_else(|e| panic!("{name} must satisfy the real validator: {e}"));
         let round_trip = doc.to_stdout_json().expect("serialize fixture");
         assert_eq!(
             round_trip.as_bytes(),

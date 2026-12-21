@@ -18,9 +18,9 @@ pub use adapters::{
     GROK_MONTHLY_BILLING_URL,
 };
 pub use catalog::{
-    descriptor, discover, login_process_argv, CatalogError, CollectionAvailability, Discovery,
-    ExecutablePath, ExecutionEnvironment, LoginAvailability, PathRoot, ProviderDescriptor,
-    RetryPolicy, ANTIGRAVITY, CLAUDE, CODEX, GROK, PROVIDERS,
+    discover, login_process_argv, CatalogError, CollectionAvailability, Discovery, ExecutablePath,
+    ExecutionEnvironment, LoginAvailability, PathRoot, ProviderDescriptor, RetryPolicy,
+    ANTIGRAVITY, CLAUDE, CODEX, GROK, PROVIDERS,
 };
 pub use process::{
     run_process, ProcessError, ProcessOutput, ProcessRunner, ProcessSpec, TokioProcessRunner,

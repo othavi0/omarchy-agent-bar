@@ -1,5 +1,6 @@
 use std::env;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -84,13 +85,6 @@ pub struct Discovery {
 }
 
 impl Discovery {
-    pub fn collection_executable(&self) -> Option<&Path> {
-        match &self.collection {
-            CollectionAvailability::Available { executable } => Some(executable.as_path()),
-            CollectionAvailability::Missing => None,
-        }
-    }
-
     pub fn login_executable(&self) -> Option<&Path> {
         match &self.login {
             LoginAvailability::Available { executable } => Some(executable.as_path()),
@@ -145,7 +139,6 @@ impl ExecutionEnvironment {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CatalogError {
     InvalidGrokHome,
-    UnknownProvider,
 }
 
 impl std::fmt::Display for CatalogError {
@@ -154,7 +147,6 @@ impl std::fmt::Display for CatalogError {
             Self::InvalidGrokHome => {
                 write!(f, "GROK_HOME must be a nonempty absolute path when set")
             }
-            Self::UnknownProvider => write!(f, "unknown provider"),
         }
     }
 }
@@ -249,16 +241,6 @@ pub static ANTIGRAVITY: ProviderDescriptor = ProviderDescriptor {
     retry_policy: RetryPolicy::None,
 };
 
-/// Look up a descriptor by closed provider id.
-pub fn descriptor(id: ProviderId) -> &'static ProviderDescriptor {
-    match id {
-        ProviderId::Claude => &CLAUDE,
-        ProviderId::Codex => &CODEX,
-        ProviderId::Grok => &GROK,
-        ProviderId::Antigravity => &ANTIGRAVITY,
-    }
-}
-
 /// Discover collection and login executables independently.
 ///
 /// Both currently share the same executable search (PATH then fallbacks).
@@ -345,20 +327,13 @@ fn is_executable_file(path: &Path) -> bool {
     if !meta.is_file() {
         return false;
     }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        meta.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        true
-    }
+    meta.permissions().mode() & 0o111 != 0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::providers::adapter::collection_exe;
     use std::os::unix::fs::OpenOptionsExt;
 
     fn write_exec(path: &Path, executable: bool) {
@@ -536,7 +511,7 @@ mod tests {
             grok_home: None,
         };
         let discovery = discover(&CODEX, &env).unwrap();
-        let exe = discovery.collection_executable().unwrap();
+        let exe = collection_exe(&discovery).unwrap();
         assert_eq!(
             fs::canonicalize(exe).unwrap(),
             fs::canonicalize(&fallback).unwrap()
@@ -563,7 +538,7 @@ mod tests {
             grok_home: None,
         };
         let discovery = discover(&CODEX, &env).unwrap();
-        assert_eq!(discovery.collection_executable().unwrap(), shim.as_path());
+        assert_eq!(collection_exe(&discovery).unwrap(), shim.as_path());
         assert_eq!(discovery.login_executable().unwrap(), shim.as_path());
     }
 
@@ -585,7 +560,7 @@ mod tests {
             grok_home: None,
         };
         let discovery = discover(&CODEX, &env).unwrap();
-        assert_eq!(discovery.collection_executable().unwrap(), shim.as_path());
+        assert_eq!(collection_exe(&discovery).unwrap(), shim.as_path());
         assert_eq!(discovery.login_executable().unwrap(), shim.as_path());
     }
 

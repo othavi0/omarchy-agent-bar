@@ -120,31 +120,12 @@ pub enum DataSource {
     Cache,
 }
 
-impl DataSource {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Live => "live",
-            Self::Cache => "cache",
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ActionKind {
     Retry,
     Login,
     ViewInstallation,
-}
-
-impl ActionKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Retry => "retry",
-            Self::Login => "login",
-            Self::ViewInstallation => "view_installation",
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -407,10 +388,6 @@ impl UsageReset {
         self.expires_at
     }
 
-    pub fn refills_at(&self) -> Option<OffsetDateTime> {
-        self.refills_at
-    }
-
     pub fn cooldown_until(&self) -> Option<OffsetDateTime> {
         self.cooldown_until
     }
@@ -524,10 +501,6 @@ impl ProviderStatus {
 
     pub fn action(&self) -> Option<&ProviderAction> {
         self.action.as_ref()
-    }
-
-    pub fn plan(&self) -> Option<&Plan> {
-        self.plan.as_ref()
     }
 
     pub fn resets(&self) -> &[UsageReset] {
@@ -701,7 +674,7 @@ impl ProviderStatus {
         error: ProviderError,
         action: ProviderAction,
     ) -> Result<Self, SchemaError> {
-        failure_state(id, name, ProviderState::RateLimited, true, error, action)
+        failure_state(id, name, ProviderState::RateLimited, error, action)
     }
 
     pub fn network_error(
@@ -710,7 +683,7 @@ impl ProviderStatus {
         error: ProviderError,
         action: ProviderAction,
     ) -> Result<Self, SchemaError> {
-        failure_state(id, name, ProviderState::NetworkError, true, error, action)
+        failure_state(id, name, ProviderState::NetworkError, error, action)
     }
 
     pub fn provider_error(
@@ -803,11 +776,10 @@ fn failure_state(
     id: ProviderId,
     name: impl Into<String>,
     state: ProviderState,
-    expect_retryable: bool,
     error: ProviderError,
     action: ProviderAction,
 ) -> Result<ProviderStatus, SchemaError> {
-    if expect_retryable && !error.retryable {
+    if !error.retryable {
         return Err(SchemaError::new(format!(
             "{} error must be retryable",
             state.as_str()
@@ -904,16 +876,8 @@ impl StatusEnvelope {
         Self::try_new(env!("CARGO_PKG_VERSION"), generated_at, request, providers)
     }
 
-    pub fn schema_version(&self) -> u32 {
-        self.schema_version
-    }
-
     pub fn helper_version(&self) -> &str {
         &self.helper_version
-    }
-
-    pub fn generated_at(&self) -> OffsetDateTime {
-        self.generated_at
     }
 
     pub fn request(&self) -> &StatusRequest {

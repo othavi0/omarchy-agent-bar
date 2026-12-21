@@ -7,7 +7,7 @@ pub mod redact;
 
 pub use atomic_file::{replace_atomically, replace_atomically_with, FileMutator, StdFileMutator};
 pub use clock::{Clock, SystemClock};
-pub use fs::{FileMetadata, FileSystem, RealFileSystem};
+pub use fs::{FileSystem, RealFileSystem};
 pub use maintenance_gate::{
     shared_gate, ExclusiveMaintenanceGuard, MaintenanceGate, SharedMaintenanceGate,
     SharedMaintenanceGuard,

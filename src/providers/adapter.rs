@@ -19,7 +19,6 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 #[derive(Debug, Clone)]
 pub struct HttpResponse {
     pub status: u16,
-    pub final_url: String,
     pub body: Vec<u8>,
     /// Parsed `Retry-After`, the only response header collectors read.
     pub retry_after: Option<RetryAfter>,
@@ -102,8 +101,6 @@ pub struct CollectionContext<'a> {
     pub fs: &'a dyn FileSystem,
     pub process: &'a dyn ProcessRunner,
     pub http: &'a dyn HttpClient,
-    /// Absolute plugin root for login IPC refresh (`…/othavi0.agent-bar`).
-    pub plugin_root: Option<&'a Path>,
 }
 
 /// Closed adapter interface for every supported provider.
@@ -164,10 +161,6 @@ impl std::error::Error for LoginError {}
 pub struct LoginOutcome {
     /// Process exit code to return from `agent-bar login`.
     pub exit_code: i32,
-    /// Whether best-effort refresh was attempted.
-    pub refresh_attempted: bool,
-    /// Exact refresh argv when attempted.
-    pub refresh_argv: Option<Vec<String>>,
 }
 
 /// Official login argv + best-effort IPC refresh after exit 0.
@@ -187,11 +180,7 @@ pub async fn run_login<R: ProcessRunner + ?Sized, I: ProcessRunner + ?Sized>(
         .map_err(|_| LoginError::CliMissing)?;
 
     if output.timed_out {
-        return Ok(LoginOutcome {
-            exit_code: 1,
-            refresh_attempted: false,
-            refresh_argv: None,
-        });
+        return Ok(LoginOutcome { exit_code: 1 });
     }
 
     let code = match output.exit_code {
@@ -201,21 +190,10 @@ pub async fn run_login<R: ProcessRunner + ?Sized, I: ProcessRunner + ?Sized>(
     };
 
     if code != 0 {
-        return Ok(LoginOutcome {
-            exit_code: code,
-            refresh_attempted: false,
-            refresh_argv: None,
-        });
+        return Ok(LoginOutcome { exit_code: code });
     }
 
     let provider_id = adapter.descriptor().id.as_str();
-    let refresh_argv = vec![
-        "omarchy-shell".to_owned(),
-        "-q".to_owned(),
-        "othavi0.agent-bar".to_owned(),
-        "refresh".to_owned(),
-        provider_id.to_owned(),
-    ];
     let refresh_spec = ProcessSpec::new(
         "omarchy-shell",
         ["-q", "othavi0.agent-bar", "refresh", provider_id],
@@ -224,11 +202,7 @@ pub async fn run_login<R: ProcessRunner + ?Sized, I: ProcessRunner + ?Sized>(
     .with_max_output(64 * 1024);
     let _ = ipc_runner.run(&refresh_spec).await;
 
-    Ok(LoginOutcome {
-        exit_code: 0,
-        refresh_attempted: true,
-        refresh_argv: Some(refresh_argv),
-    })
+    Ok(LoginOutcome { exit_code: 0 })
 }
 
 /// Resolve the adapter for a closed provider id.
