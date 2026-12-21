@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [11.0.12] - 2026-12-21
+
+### Changed
+
+- refactor(ui): drop views the sidebar replaced
+- feat(ui): use a themed sidebar for provider limits and settings
+
 ## [11.0.11] - 2026-12-21
 
 ### Changed

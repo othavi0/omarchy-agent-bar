@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "pluginId": "othavi0.agent-bar",
-  "version": "11.0.11",
+  "version": "11.0.12",
   "target": "x86_64-unknown-linux-gnu",
   "omarchyContract": 1,
   "minimumQuickshellVersion": "0.3.0",
-  "sourceCommit": "7e971e066b7e2766cbc70e83963385d9af6b4632",
-  "buildRun": "https://github.com/othavi0/omarchy-agent-bar/actions/runs/50911429289",
+  "sourceCommit": "e151d7b9c51889efc74cb527d44e6a84bf9995ea",
+  "buildRun": "https://github.com/othavi0/omarchy-agent-bar/actions/runs/50912529969",
   "files": [
     {
       "path": "BarWidget.qml",
-      "sha256": "7669a655d38b87ef3ab101c5d8516c1906fd62e3e139e8c40c701ca4daf1ab37",
-      "size": 7224,
+      "sha256": "1b9164791040207e1d3af4dd7ecd5c6c69e11f7e66c81bba4d3c09942779623b",
+      "size": 7816,
       "mode": "0644"
     },
     {
@@ -40,8 +40,8 @@
     },
     {
       "path": "CoreView.js",
-      "sha256": "06f34bf0ce2967b9f123c3c003b84147331a81dd2d6546b3c28774d66a308eb3",
-      "size": 30450,
+      "sha256": "43d06b04e2030e4f1a01d38bbb3c8fb3ff1912e2ab116858cb97c6f95185b68c",
+      "size": 30442,
       "mode": "0644"
     },
     {
@@ -52,50 +52,50 @@
     },
     {
       "path": "MaintenanceView.qml",
-      "sha256": "b58f0a38e01795d675eaed0a2b27204d392bdb3142075311d040aa57793f66b4",
-      "size": 11945,
+      "sha256": "40c0f3942c3ecb659632a076573ea9518ab256ffed8f9c7d4f024b46a92fb6a4",
+      "size": 12286,
       "mode": "0644"
     },
     {
       "path": "Popup.qml",
-      "sha256": "ea2545bfaba61c9f16613692496c478243a8f3bd37beef1241e3b8a373b40c2e",
-      "size": 19983,
+      "sha256": "34d785d478443daa76a9cb96afdcf7814360383e0e373ce25ffad8d23622216f",
+      "size": 28107,
       "mode": "0644"
     },
     {
       "path": "README.md",
-      "sha256": "748877c1f3edd7f10c591dec10fdd8d64dc6be1ef11655e492f8b03427427740",
-      "size": 3945,
+      "sha256": "66f6f3ffa8a73de19ca289f41e89a63c81ff302d1da91dbff9392c0942220ec1",
+      "size": 3838,
       "mode": "0644"
     },
     {
       "path": "Service.qml",
-      "sha256": "f17e52a870cf9a0179abb4b27592565c5af82091d8b2075247a9b49934a9011c",
-      "size": 28904,
+      "sha256": "c6dd1b4f8a5db9b064b134461ed3a38d916b98b59d36232bde2b12b9e9b065d9",
+      "size": 28997,
       "mode": "0644"
     },
     {
       "path": "SettingsView.qml",
-      "sha256": "097e1b11cb19e77bc6678ec1eefcd1e2a294221d45902d15145008efcc64d317",
-      "size": 15143,
+      "sha256": "48339765c1c5e9d3863063b4819f4639648d2d32a220053445b7806a1d956dab",
+      "size": 15122,
       "mode": "0644"
     },
     {
       "path": "bin/agent-bar",
-      "sha256": "945295e00a62abd69e9808c19dee795b847c583056f9c96d43206ff0c48c1b24",
+      "sha256": "b5eee09be16f8baa0df152199357d73c0fb54f7bb87615249f99c7ab7d860ec9",
       "size": 3026720,
       "mode": "0755"
     },
     {
       "path": "components/ActionButton.qml",
-      "sha256": "61126f743918dc0e663e6371f93ead2b934c898a39d31f1ca1c767c279ab9767",
-      "size": 2166,
+      "sha256": "e244c02255fb5445074c25b8afddcec1b3239c39bb5b2dd63ba9f67f4b32c8f2",
+      "size": 2221,
       "mode": "0644"
     },
     {
       "path": "components/ConfirmDialog.qml",
-      "sha256": "5a81abf9e6d13e52e835bbc3bd637ca41a48f13ac048d7ebda79bcc493c76847",
-      "size": 3399,
+      "sha256": "1002c347e0e334b18da07a88678d0cbe36d2b0754aabdab5a035756d5957ac36",
+      "size": 4196,
       "mode": "0644"
     },
     {
@@ -112,20 +112,20 @@
     },
     {
       "path": "components/OverviewList.qml",
-      "sha256": "aae4a89f5d65905a48e2a808f4557307398156578f8e3618bded4b8d475829df",
-      "size": 2936,
+      "sha256": "ad1b31ac977693f4fe8fc2d98c9789bceb8d465a7c60f2766824d59014eac379",
+      "size": 2560,
       "mode": "0644"
     },
     {
       "path": "components/PopupFooter.qml",
-      "sha256": "412b17324c5fc74fcc47952125720d72cee0cbfe3bed16d3aa859c0feb6952aa",
-      "size": 2837,
+      "sha256": "5f20f9bb9011103c6b524a4368413284dc3d20a7add8bfaa39b33b211873734b",
+      "size": 2878,
       "mode": "0644"
     },
     {
       "path": "components/ProviderChip.qml",
-      "sha256": "ab0c2800b01702d7064423001a2c388cc27e03add185c23b26a186a346781cad",
-      "size": 3550,
+      "sha256": "be10756b92df227081a5c9aa82d2ff54ab3177732b7c75a86b86c69f30aebd76",
+      "size": 3470,
       "mode": "0644"
     },
     {
@@ -136,38 +136,32 @@
     },
     {
       "path": "components/ProviderRow.qml",
-      "sha256": "5c8cec798cdb5ba984e27145267c37de31ab1d49f038fbaa7bf3df38f4bb3f8b",
-      "size": 10193,
+      "sha256": "e3df8bb630ea47e7d18ccc323fd9ed84a7bce38565ffc6514c80e5dfcba3cf29",
+      "size": 11792,
       "mode": "0644"
     },
     {
       "path": "components/RestartBanner.qml",
-      "sha256": "821ae5b226ca92de82842a031e074122d1747224c5dd87a3d0bcd03475efde4b",
-      "size": 1970,
+      "sha256": "97274e3a7c32cb1c3fd4562935871e07e1bbc8557e212ddfdd770a3844302039",
+      "size": 2007,
       "mode": "0644"
     },
     {
       "path": "components/SectionHeader.qml",
-      "sha256": "8e5a010bbbfc473ce75bec284d079b1bb00b00dfb0b391bfcbbf10c05d2edbde",
-      "size": 1772,
+      "sha256": "637323ee0f76185d7b4a4f90486738e15f4284f5d417d57c42c76f2eac9198d6",
+      "size": 1738,
       "mode": "0644"
     },
     {
       "path": "components/SettingsFooter.qml",
-      "sha256": "6363bb399a170e507ad351cd572e51446da40ae27b8fa8f1057d0760f6c8526d",
-      "size": 4179,
-      "mode": "0644"
-    },
-    {
-      "path": "components/SettingsHeader.qml",
-      "sha256": "d09fd699430614d634dcfa4e0a1e651237e167006a61dbc3aa90aedd4812e29e",
-      "size": 3398,
+      "sha256": "45a9e6ea2f64cb7256e3d8fc9c344608184d67de166edd3f6900ff0e099d482b",
+      "size": 4689,
       "mode": "0644"
     },
     {
       "path": "components/SettingsProviderRow.qml",
-      "sha256": "84ac920ff2e125a99190a9365649a0babd19ad06758f3e9162adbe38e46be4d3",
-      "size": 4614,
+      "sha256": "555757eb81574fadfd889e01aa6737e09ef4bade5d87d8e5b755d2532cf6d182",
+      "size": 6551,
       "mode": "0644"
     },
     {
@@ -178,14 +172,14 @@
     },
     {
       "path": "components/Tokens.js",
-      "sha256": "3a5ead2ba908462c99a3080e3f77aa4bf67708a4fa06c6fc9c59f17d4c5d8982",
-      "size": 2040,
+      "sha256": "9d01f5c04a088579d83d02242201c07160b4708723fa028d4762c344b13f9d28",
+      "size": 2064,
       "mode": "0644"
     },
     {
       "path": "components/UsageMeter.qml",
-      "sha256": "85accc524a94854221783d838b42405dbbcf2ea4fc1ba8de1c764808f0650922",
-      "size": 1469,
+      "sha256": "b8c0adb376f8c63219a9b5c37ebc0f96a337502d99129ab7231e10c070275e11",
+      "size": 1435,
       "mode": "0644"
     },
     {
@@ -214,14 +208,14 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "2a176a28cffe1858b17362ec656a34d4162157da44918d847ef67c29f1f86e66",
+      "sha256": "40214bd08931db5ca489d9dee38548409802a39a80b285e921046f0148768fae",
       "size": 628,
       "mode": "0644"
     },
     {
       "path": "preview.png",
-      "sha256": "49a2fb67817a6392072da1aa9b6b8b909ae604491d7a997506377bde05b4d384",
-      "size": 20426,
+      "sha256": "61d0b42d266969e35b853d11cc1249ef4c71b25ac9e61b4071ccc6fb3d37fc4c",
+      "size": 21081,
       "mode": "0644"
     },
     {
