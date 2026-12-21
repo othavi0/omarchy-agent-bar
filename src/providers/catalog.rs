@@ -6,9 +6,6 @@ use std::time::Duration;
 
 use crate::cli::ProviderId;
 
-/// Re-export closed provider IDs as part of the catalog surface.
-pub use crate::cli::ProviderId as CatalogProviderId;
-
 const ONE_MIB: usize = 1024 * 1024;
 const RETRY_DELAY: Duration = Duration::from_millis(250);
 

@@ -6,9 +6,7 @@ pub use command::{
     CacheMode, Command, ConfigCommand, ConfigInput, HelpTopic, NotificationMode, ProviderId,
     StatusFormat, StatusOptions, UpdateCommand,
 };
-pub use exit::{
-    CliFailure, GENERIC_FAILURE, GRAMMAR, INTERNAL, PLUGIN, SERIALIZATION, SUCCESS, VALIDATION,
-};
+pub use exit::{CliFailure, GENERIC_FAILURE, GRAMMAR, PLUGIN, SERIALIZATION, SUCCESS, VALIDATION};
 pub use grammar::parse;
 
 use std::io::{self, BufRead, IsTerminal, Write};

@@ -3,10 +3,5 @@ pub mod coordinator;
 pub mod human;
 pub mod schema;
 
-pub use collect::provider_status_from_result;
-pub use coordinator::{CollectRequest, StatusCoordError, StatusCoordinator};
+pub use coordinator::{CollectRequest, StatusCoordinator};
 pub use human::format_human;
-pub use schema::{
-    ActionKind, DataSource, Plan, ProviderAction, ProviderError, ProviderResult, ProviderState,
-    ProviderStatus, SchemaError, StatusEnvelope, StatusOutputError, StatusRequest, UsageWindow,
-};
