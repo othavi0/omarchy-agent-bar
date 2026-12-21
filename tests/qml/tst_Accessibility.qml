@@ -28,8 +28,7 @@ RepoTestCase {
       "components/UsageMeter.qml",
       "components/ProviderIcon.qml",
       "components/PopupFooter.qml",
-      "components/ActionButton.qml",
-      "components/SettingsHeader.qml"
+      "components/ActionButton.qml"
     ]
   }
 

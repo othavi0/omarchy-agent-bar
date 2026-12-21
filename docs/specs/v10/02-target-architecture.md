@@ -313,7 +313,6 @@ The table is product data, not an example:
 │   ├── OverviewList.qml
 │   ├── ProviderRow.qml
 │   ├── PopupFooter.qml
-│   ├── SettingsHeader.qml
 │   ├── StateMessage.qml
 │   ├── SettingsProviderRow.qml
 │   ├── ConfirmDialog.qml

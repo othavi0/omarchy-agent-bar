@@ -567,7 +567,6 @@ RepoTestCase {
       "components/UsageMeter.qml",
       "components/ProviderIcon.qml",
       "components/PopupFooter.qml",
-      "components/SettingsHeader.qml",
       "components/StateMessage.qml",
       "Popup.qml",
       "BarWidget.qml"

@@ -234,9 +234,9 @@ sit in a footer pinned under the scroll surface on every tab. See
 
 Requirements:
 
-- `UX-033` (amended 2026-09-10): Provider rows use official icons, English
-  names, the native `ToggleSwitch`, and the provider's state in words when it
-  has no reading or no percentage.
+- `UX-033` (amended 2026-09-10 and 2026-12-14): Provider rows use official
+  icons, English names, a themed on/off switch, and the provider's state in
+  words when it has no reading or no percentage.
 - `UX-034` (amended 2026-09-10): Ordering uses verified native up/down
   chevrons on the `On the bar` section only; a move swaps with the nearest
   provider in the same section.

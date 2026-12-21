@@ -1,7 +1,8 @@
 # Provider sidebar
 
-Date: 2026-12-14  
-Status: approved direction, implemented in the working tree
+Date: 2026-12-14
+
+Status: implemented
 
 The owner selected a provider sidebar with rounded surfaces, solid fills, and
 colors that follow the active Omarchy theme. This amends the usage layout in

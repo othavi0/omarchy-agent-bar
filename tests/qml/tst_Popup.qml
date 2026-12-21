@@ -201,7 +201,6 @@ RepoTestCase {
       "components/ProviderIcon.qml",
       "components/PopupFooter.qml",
       "components/ActionButton.qml",
-      "components/SettingsHeader.qml",
       "components/StateMessage.qml",
       "components/RestartBanner.qml"
     ]
@@ -299,7 +298,6 @@ RepoTestCase {
       "components/ProviderIcon.qml",
       "components/PopupFooter.qml",
       "components/ActionButton.qml",
-      "components/SettingsHeader.qml",
       "components/SettingsProviderRow.qml",
       "components/SettingsFooter.qml",
       "components/SectionHeader.qml",
