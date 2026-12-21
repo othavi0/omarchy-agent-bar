@@ -1,11 +1,9 @@
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::path::PathBuf;
 
 use super::schema::{MissingProviders, Settings, SettingsError};
-use crate::cli::VALIDATION;
-use crate::support::atomic_file::{replace_atomically, replace_atomically_with, FileMutator};
+use crate::support::atomic_file::replace_atomically;
 use crate::support::maintenance_gate::{MaintenanceGate, SharedMaintenanceGate};
 
 /// Settings store errors (validation → exit 3; I/O → message + nonzero).
@@ -20,13 +18,6 @@ impl StoreError {
         match self {
             Self::Validation(err) => err.message().to_owned(),
             Self::Io(err) => err.to_string(),
-        }
-    }
-
-    pub fn exit_code(&self) -> i32 {
-        match self {
-            Self::Validation(_) => VALIDATION,
-            Self::Io(_) => VALIDATION,
         }
     }
 }
@@ -65,14 +56,6 @@ impl SettingsStore {
         Ok(Self::new(settings_path, gate))
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    pub fn gate(&self) -> &SharedMaintenanceGate {
-        &self.gate
-    }
-
     /// Read-only show: missing file returns defaults without creating anything.
     /// Existing file is never rewritten, migrated, or touched (mtime preserved).
     pub fn show(&self) -> Result<Settings, StoreError> {
@@ -103,33 +86,6 @@ impl SettingsStore {
         let document = Settings::parse_strict(raw)?;
         self.apply(&document)
     }
-
-    /// Test/helper path: validate, try shared lock without blocking, write with mutator.
-    pub fn try_apply_with<M: FileMutator + ?Sized>(
-        &self,
-        document: &Settings,
-        mutator: &M,
-    ) -> Result<Settings, StoreError> {
-        document.validate()?;
-        let bytes = document.to_canonical_json_line()?;
-        let guard = self.gate.try_lock_shared()?.ok_or_else(|| {
-            StoreError::Io(io::Error::new(
-                io::ErrorKind::WouldBlock,
-                "maintenance gate held exclusively",
-            ))
-        })?;
-        replace_atomically_with(mutator, &self.path, bytes.as_bytes(), 0o600)?;
-        drop(guard);
-        Ok(document.clone())
-    }
-}
-
-pub fn file_mtime(path: &Path) -> io::Result<Option<SystemTime>> {
-    match fs::metadata(path) {
-        Ok(meta) => Ok(Some(meta.modified()?)),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err),
-    }
 }
 
 /// `$XDG_CONFIG_HOME/agent-bar/settings.json` (defaulting `~/.config`).
@@ -159,8 +115,9 @@ fn xdg_base(var: &str, home_fallback: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::atomic_file::{AtomicFailPoint, FailingMutator, StdFileMutator};
     use crate::support::maintenance_gate::MaintenanceGate;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
     use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
@@ -172,13 +129,17 @@ mod tests {
         )
     }
 
+    fn mtime(store: &SettingsStore) -> std::time::SystemTime {
+        fs::metadata(&store.path).unwrap().modified().unwrap()
+    }
+
     #[test]
     fn missing_show_does_not_create_file() {
         let dir = tempfile::tempdir().unwrap();
         let store = store_in(dir.path());
         let settings = store.show().unwrap();
         assert_eq!(settings, Settings::defaults());
-        assert!(!store.path().exists());
+        assert!(!store.path.exists());
     }
 
     #[test]
@@ -187,14 +148,14 @@ mod tests {
         let store = store_in(dir.path());
         let original = Settings::defaults();
         store.apply(&original).unwrap();
-        let before_bytes = fs::read(store.path()).unwrap();
-        let before_mtime = file_mtime(store.path()).unwrap().unwrap();
+        let before_bytes = fs::read(&store.path).unwrap();
+        let before_mtime = mtime(&store);
 
         thread::sleep(Duration::from_millis(20));
         let shown = store.show().unwrap();
         assert_eq!(shown, original);
-        assert_eq!(fs::read(store.path()).unwrap(), before_bytes);
-        assert_eq!(file_mtime(store.path()).unwrap().unwrap(), before_mtime);
+        assert_eq!(fs::read(&store.path).unwrap(), before_bytes);
+        assert_eq!(mtime(&store), before_mtime);
     }
 
     const FOUR_PROVIDER_DOCUMENT: &[u8] = br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"codex","enabled":true},{"id":"amp","enabled":true},{"id":"grok","enabled":true}],"display":{"metric":"remaining"},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#;
@@ -203,9 +164,9 @@ mod tests {
     fn show_fills_a_missing_provider_in_memory_without_writing() {
         let dir = tempfile::tempdir().unwrap();
         let store = store_in(dir.path());
-        fs::write(store.path(), FOUR_PROVIDER_DOCUMENT).unwrap();
-        let before_bytes = fs::read(store.path()).unwrap();
-        let before_mtime = file_mtime(store.path()).unwrap().unwrap();
+        fs::write(&store.path, FOUR_PROVIDER_DOCUMENT).unwrap();
+        let before_bytes = fs::read(&store.path).unwrap();
+        let before_mtime = mtime(&store);
 
         thread::sleep(Duration::from_millis(20));
         let shown = store.show().unwrap();
@@ -215,8 +176,8 @@ mod tests {
             .find(|p| p.id.0 == crate::cli::ProviderId::Antigravity)
             .expect("antigravity filled in from the catalog");
         assert!(!antigravity.enabled);
-        assert_eq!(fs::read(store.path()).unwrap(), before_bytes);
-        assert_eq!(file_mtime(store.path()).unwrap().unwrap(), before_mtime);
+        assert_eq!(fs::read(&store.path).unwrap(), before_bytes);
+        assert_eq!(mtime(&store), before_mtime);
     }
 
     #[test]
@@ -224,7 +185,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = store_in(dir.path());
         fs::write(
-            store.path(),
+            &store.path,
             br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true}],"display":{"metric":"remaining"},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#,
         )
         .unwrap();
@@ -246,7 +207,7 @@ mod tests {
         let store = store_in(dir.path());
 
         fs::write(
-            store.path(),
+            &store.path,
             br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"nope","enabled":true}],"display":{"metric":"remaining"},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#,
         )
         .unwrap();
@@ -256,7 +217,7 @@ mod tests {
         }
 
         fs::write(
-            store.path(),
+            &store.path,
             br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"claude","enabled":false}],"display":{"metric":"remaining"},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#,
         )
         .unwrap();
@@ -280,21 +241,21 @@ mod tests {
             ),
             other => panic!("expected validation, got {other:?}"),
         }
-        assert!(!store.path().exists());
+        assert!(!store.path.exists());
     }
 
     #[test]
     fn unknown_keys_fail_before_lock() {
         let dir = tempfile::tempdir().unwrap();
         let store = store_in(dir.path());
-        let exclusive = store.gate().lock_exclusive().unwrap();
+        let exclusive = store.gate.lock_exclusive().unwrap();
         let raw = br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"codex","enabled":true},{"id":"amp","enabled":true},{"id":"grok","enabled":true}],"display":{"metric":"remaining"},"refreshIntervalSeconds":60,"notifications":{"enabled":true},"theme":"dark"}"#;
         let err = store.apply_raw(raw).unwrap_err();
         match err {
             StoreError::Validation(v) => assert!(v.message().contains("unknown")),
             other => panic!("expected validation, got {other:?}"),
         }
-        assert!(!store.path().exists());
+        assert!(!store.path.exists());
         drop(exclusive);
     }
 
@@ -307,39 +268,11 @@ mod tests {
         doc.notifications.enabled = false;
         let stored = store.apply(&doc).unwrap();
         assert_eq!(stored, doc);
-        let meta = fs::metadata(store.path()).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            assert_eq!(meta.permissions().mode() & 0o777, 0o600);
-        }
-        let line = fs::read_to_string(store.path()).unwrap();
+        let meta = fs::metadata(&store.path).unwrap();
+        assert_eq!(meta.permissions().mode() & 0o777, 0o600);
+        let line = fs::read_to_string(&store.path).unwrap();
         assert!(line.ends_with('\n'));
         assert_eq!(Settings::parse_strict(line.as_bytes()).unwrap(), doc);
-    }
-
-    #[test]
-    fn injected_write_failures_preserve_previous_bytes() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = store_in(dir.path());
-        let previous = Settings::defaults();
-        store.apply(&previous).unwrap();
-        let previous_bytes = fs::read(store.path()).unwrap();
-
-        let mut next = Settings::defaults();
-        next.refresh_interval_seconds = 90;
-        for fail in [
-            AtomicFailPoint::Write,
-            AtomicFailPoint::FsyncTemp,
-            AtomicFailPoint::Rename,
-        ] {
-            let mutator = FailingMutator::new(fail);
-            let err = store.try_apply_with(&next, &mutator).unwrap_err();
-            assert!(matches!(err, StoreError::Io(_)));
-            assert_eq!(fs::read(store.path()).unwrap(), previous_bytes);
-        }
-        store.try_apply_with(&next, &StdFileMutator).unwrap();
-        assert_eq!(store.show().unwrap().refresh_interval_seconds, 90);
     }
 
     #[test]
@@ -348,19 +281,23 @@ mod tests {
         let store = store_in(dir.path());
         let previous = Settings::defaults();
         store.apply(&previous).unwrap();
-        let previous_bytes = fs::read(store.path()).unwrap();
-        let previous_mtime = file_mtime(store.path()).unwrap().unwrap();
+        let previous_bytes = fs::read(&store.path).unwrap();
+        let previous_mtime = mtime(&store);
 
-        let exclusive = store.gate().lock_exclusive().unwrap();
+        let exclusive = store.gate.lock_exclusive().unwrap();
         let mut next = Settings::defaults();
         next.refresh_interval_seconds = 180;
-        let err = store.try_apply_with(&next, &StdFileMutator).unwrap_err();
-        assert!(matches!(err, StoreError::Io(_)));
-        assert_eq!(fs::read(store.path()).unwrap(), previous_bytes);
-        assert_eq!(file_mtime(store.path()).unwrap().unwrap(), previous_mtime);
+        let writer = thread::spawn({
+            let (store, next) = (store.clone(), next.clone());
+            move || store.apply(&next).unwrap()
+        });
+        thread::sleep(Duration::from_millis(50));
+        assert!(!writer.is_finished());
+        assert_eq!(fs::read(&store.path).unwrap(), previous_bytes);
+        assert_eq!(mtime(&store), previous_mtime);
         drop(exclusive);
 
-        store.apply(&next).unwrap();
+        writer.join().unwrap();
         assert_eq!(store.show().unwrap().refresh_interval_seconds, 180);
     }
 

@@ -42,9 +42,8 @@ impl ReqwestHttpClient {
                 .await
                 .map_err(|err| HttpError::Network(err.without_url().to_string()))?;
             let status = response.status().as_u16();
-            let final_url = response.url().to_string();
             if response.status().is_redirection() {
-                return Err(HttpError::RedirectRefused(final_url));
+                return Err(HttpError::RedirectRefused(response.url().to_string()));
             }
             let retry_after = response
                 .headers()
@@ -63,7 +62,6 @@ impl ReqwestHttpClient {
             }
             Ok(HttpResponse {
                 status,
-                final_url,
                 body,
                 retry_after,
             })
@@ -200,7 +198,6 @@ mod tests {
     async fn scripted_post_records_url_headers_and_body() {
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: "https://api.anthropic.com/x".into(),
             body: b"{}".to_vec(),
             retry_after: None,
         }));
@@ -231,13 +228,11 @@ mod tests {
     async fn scripted_get_clears_last_body_from_a_prior_post() {
         let http = ScriptedHttpClient::single(Ok(HttpResponse {
             status: 200,
-            final_url: "https://api.anthropic.com/x".into(),
             body: b"{}".to_vec(),
             retry_after: None,
         }));
         http.responses.lock().unwrap().push(Ok(HttpResponse {
             status: 200,
-            final_url: "https://api.anthropic.com/y".into(),
             body: b"{}".to_vec(),
             retry_after: None,
         }));

@@ -244,28 +244,7 @@ async fn write_json_line<W: AsyncWrite + Unpin>(
     w.write_all(s.as_bytes()).await
 }
 
-/// Run the JSON-RPC handshake on generic streams. Returns normalized rate-limits
-/// JSON bytes, or `None` on timeout / EOF / protocol error.
 pub async fn run_appserver_protocol<R, W>(
-    reader: R,
-    writer: W,
-    version: &str,
-    timeout: Duration,
-) -> Option<Vec<u8>>
-where
-    R: AsyncRead + Unpin,
-    W: AsyncWrite + Unpin,
-{
-    match run_appserver_protocol_outcome(reader, writer, version, timeout).await {
-        AppServerOutcome::Ok(bytes) => Some(bytes),
-        AppServerOutcome::TimedOut
-        | AppServerOutcome::Failed
-        | AppServerOutcome::Unauthenticated => None,
-    }
-}
-
-/// Same as [`run_appserver_protocol`] but preserves timeout vs hard failure.
-pub async fn run_appserver_protocol_outcome<R, W>(
     reader: R,
     mut writer: W,
     version: &str,
@@ -332,9 +311,6 @@ where
                 match msg.id {
                     Some(0) => {
                         if msg.error.is_some() || msg.result.is_none() {
-                            log::debug!(
-                                "Codex app-server initialize returned error or no result"
-                            );
                             return AppServerOutcome::Failed;
                         }
                         if write_json_line(
@@ -397,12 +373,8 @@ where
                     Some(2) => {
                         if let Some(error) = msg.error.as_ref() {
                             if error_is_auth_required(error) {
-                                log::debug!("Codex app-server: account not authenticated");
                                 return AppServerOutcome::Unauthenticated;
                             }
-                            log::debug!(
-                                "Codex app-server account/rateLimits/read returned error"
-                            );
                             return AppServerOutcome::Failed;
                         }
                         let parsed = msg.result.as_ref().and_then(|v| {
@@ -443,7 +415,6 @@ where
     }
 }
 
-/// Spawn `exe app-server` with piped stdio, run the protocol, kill the child.
 pub async fn fetch_rate_limits_via_appserver(
     exe: &Path,
     version: &str,
@@ -474,7 +445,7 @@ pub async fn fetch_rate_limits_via_appserver(
             return AppServerOutcome::Failed;
         }
     };
-    let result = run_appserver_protocol_outcome(stdout, stdin, version, timeout).await;
+    let result = run_appserver_protocol(stdout, stdin, version, timeout).await;
     let _ = child.start_kill();
     result
 }
@@ -649,8 +620,10 @@ mod tests {
 
         let out =
             run_appserver_protocol(client_read, client_write, "10.0.0", Duration::from_secs(2))
-                .await
-                .expect("limits json");
+                .await;
+        let AppServerOutcome::Ok(out) = out else {
+            panic!("expected limits json, got {out:?}");
+        };
         let now = datetime!(2026-07-26 18:00:00 UTC);
         match codex_from_rate_limits_json(&out, now) {
             ProviderResult::Ready { windows, plan, .. } => {
@@ -708,7 +681,10 @@ mod tests {
             run_appserver_protocol(client_read, client_write, "10.0.0", Duration::from_secs(5))
                 .await;
         let elapsed = started.elapsed();
-        assert!(out.is_none(), "expected None on id=2 error");
+        assert!(
+            !matches!(out, AppServerOutcome::Ok(_)),
+            "id=2 error yields no reading"
+        );
         assert!(
             elapsed < Duration::from_secs(2),
             "must not wait hard timeout, elapsed={elapsed:?}"
@@ -754,13 +730,9 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(50)).await;
         });
 
-        let out = run_appserver_protocol_outcome(
-            client_read,
-            client_write,
-            "10.0.0",
-            Duration::from_secs(5),
-        )
-        .await;
+        let out =
+            run_appserver_protocol(client_read, client_write, "10.0.0", Duration::from_secs(5))
+                .await;
         assert!(
             matches!(out, AppServerOutcome::Unauthenticated),
             "expected Unauthenticated, got {out:?}"
@@ -805,13 +777,9 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(50)).await;
         });
 
-        let out = run_appserver_protocol_outcome(
-            client_read,
-            client_write,
-            "10.0.0",
-            Duration::from_secs(5),
-        )
-        .await;
+        let out =
+            run_appserver_protocol(client_read, client_write, "10.0.0", Duration::from_secs(5))
+                .await;
         assert!(matches!(out, AppServerOutcome::Failed), "got {out:?}");
     }
 
@@ -829,7 +797,7 @@ mod tests {
     async fn appserver_protocol_timeout_is_timed_out_outcome() {
         let (client, _server) = duplex(64 * 1024);
         let (client_read, client_write) = tokio::io::split(client);
-        let outcome = run_appserver_protocol_outcome(
+        let outcome = run_appserver_protocol(
             client_read,
             client_write,
             "10.0.0",
@@ -874,7 +842,7 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(2)).await;
         });
 
-        let outcome = run_appserver_protocol_outcome(
+        let outcome = run_appserver_protocol(
             client_read,
             client_write,
             "10.0.0",
@@ -915,13 +883,9 @@ mod tests {
         });
 
         let started = std::time::Instant::now();
-        let outcome = run_appserver_protocol_outcome(
-            client_read,
-            client_write,
-            "10.0.0",
-            Duration::from_secs(5),
-        )
-        .await;
+        let outcome =
+            run_appserver_protocol(client_read, client_write, "10.0.0", Duration::from_secs(5))
+                .await;
         let elapsed = started.elapsed();
         assert!(
             matches!(outcome, AppServerOutcome::Failed),
@@ -949,13 +913,9 @@ mod tests {
         });
 
         let started = std::time::Instant::now();
-        let outcome = run_appserver_protocol_outcome(
-            client_read,
-            client_write,
-            "10.0.0",
-            Duration::from_secs(5),
-        )
-        .await;
+        let outcome =
+            run_appserver_protocol(client_read, client_write, "10.0.0", Duration::from_secs(5))
+                .await;
         let elapsed = started.elapsed();
         assert!(
             matches!(outcome, AppServerOutcome::Failed),

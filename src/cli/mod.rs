@@ -6,9 +6,7 @@ pub use command::{
     CacheMode, Command, ConfigCommand, ConfigInput, HelpTopic, NotificationMode, ProviderId,
     StatusFormat, StatusOptions, UpdateCommand,
 };
-pub use exit::{
-    CliFailure, GENERIC_FAILURE, GRAMMAR, INTERNAL, PLUGIN, SERIALIZATION, SUCCESS, VALIDATION,
-};
+pub use exit::{CliFailure, GENERIC_FAILURE, GRAMMAR, PLUGIN, SERIALIZATION, SUCCESS, VALIDATION};
 pub use grammar::parse;
 
 use std::io::{self, BufRead, IsTerminal, Write};
@@ -566,7 +564,7 @@ fn dispatch_update_interactive() -> Result<(), CliFailure> {
 
 fn dispatch_status(opts: StatusOptions) -> Result<(), CliFailure> {
     use crate::settings::default_maintenance_lock_path;
-    use crate::status::{format_human, CollectRequest, StatusCoordinator};
+    use crate::status::{format_human, StatusCoordinator};
     use crate::support::maintenance_gate::shared_gate;
 
     let gate = shared_gate(default_maintenance_lock_path())
@@ -576,19 +574,15 @@ fn dispatch_status(opts: StatusOptions) -> Result<(), CliFailure> {
         .enable_all()
         .build()
         .map_err(|err| CliFailure::internal(err.to_string()))?;
+    let format = opts.format;
     let envelope = runtime
-        .block_on(coordinator.collect(CollectRequest {
-            format: opts.format,
-            provider: opts.provider,
-            cache: opts.cache,
-            notifications: opts.notifications,
-        }))
+        .block_on(coordinator.collect(opts))
         .map_err(|err| CliFailure {
             message: err.to_string(),
             exit_code: SERIALIZATION,
         })?;
 
-    match opts.format {
+    match format {
         StatusFormat::Json => {
             let line = envelope.to_json_line().map_err(|err| CliFailure {
                 message: err.message().to_owned(),

@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path};
 use std::process::Command;
 
@@ -737,31 +738,12 @@ fn reject_special_files(root: &Path) -> Result<(), BundleError> {
 }
 
 fn mode_string_of(path: &Path) -> Result<String, BundleError> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let meta = fs::metadata(path)?;
-        let mode = meta.permissions().mode() & 0o7777;
-        Ok(format!("{mode:04o}"))
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-        Ok("0644".to_string())
-    }
+    let mode = fs::metadata(path)?.permissions().mode() & 0o7777;
+    Ok(format!("{mode:04o}"))
 }
 
 fn set_unix_mode(path: &Path, mode: u32) -> Result<(), BundleError> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let perms = fs::Permissions::from_mode(mode);
-        fs::set_permissions(path, perms)?;
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = (path, mode);
-    }
+    fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
     Ok(())
 }
 
@@ -772,12 +754,7 @@ fn write_bytes_atomic(path: &Path, bytes: &[u8], mode: u32) -> Result<(), Bundle
     let tmp = path.with_extension("tmp");
     {
         let mut opts = OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(mode);
-        }
+        opts.write(true).create(true).truncate(true).mode(mode);
         let mut f = opts.open(&tmp)?;
         f.write_all(bytes)?;
         f.sync_all()?;

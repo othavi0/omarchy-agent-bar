@@ -2,9 +2,9 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-#[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AtomicFailPoint {
     Write,
@@ -30,10 +30,7 @@ impl FileMutator for StdFileMutator {
         fs::create_dir_all(dir)?;
         let mut opts = OpenOptions::new();
         opts.write(true).create_new(true).read(true);
-        #[cfg(unix)]
-        {
-            opts.mode(0o600);
-        }
+        opts.mode(0o600);
         let name = format!(
             ".agent-bar-{}.tmp",
             std::time::SystemTime::now()
@@ -56,16 +53,7 @@ impl FileMutator for StdFileMutator {
     }
 
     fn set_mode(&self, path: &Path, mode: u32) -> io::Result<()> {
-        #[cfg(unix)]
-        {
-            let perms = fs::Permissions::from_mode(mode);
-            fs::set_permissions(path, perms)
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = (path, mode);
-            Ok(())
-        }
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -194,10 +182,7 @@ mod tests {
         let target = dir.path().join("settings.json");
         replace_atomically(&target, b"{\"ok\":true}\n", 0o600).unwrap();
         let meta = fs::metadata(&target).unwrap();
-        #[cfg(unix)]
-        {
-            assert_eq!(meta.permissions().mode() & 0o777, 0o600);
-        }
+        assert_eq!(meta.permissions().mode() & 0o777, 0o600);
         assert_eq!(fs::read(&target).unwrap(), b"{\"ok\":true}\n");
     }
 

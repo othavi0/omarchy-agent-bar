@@ -20,16 +20,11 @@ impl PathError {
     }
 }
 
-/// Resolved layout for plugin install and maintenance transactions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginPaths {
     pub home: PathBuf,
-    /// `$HOME/.config/omarchy/plugins`.
-    pub plugins_dir: PathBuf,
-    /// `plugins_dir/othavi0.agent-bar` — production install root.
     pub plugin_root: PathBuf,
     pub xdg_state: PathBuf,
-    pub backups_dir: PathBuf,
     pub maintenance_lock: PathBuf,
 }
 
@@ -47,8 +42,6 @@ impl PluginPaths {
         Self {
             home,
             plugin_root: plugins_dir.join(PLUGIN_ID),
-            plugins_dir,
-            backups_dir: agent_state.join("backups"),
             maintenance_lock: agent_state.join("maintenance.lock"),
             xdg_state: agent_state,
         }
@@ -112,10 +105,6 @@ mod tests {
     fn production_uses_literal_omarchy_plugins() {
         let p = PluginPaths::production("/home/alice", None);
         assert_eq!(
-            p.plugins_dir,
-            PathBuf::from("/home/alice/.config/omarchy/plugins")
-        );
-        assert_eq!(
             p.plugin_root,
             PathBuf::from("/home/alice/.config/omarchy/plugins/othavi0.agent-bar")
         );
@@ -134,11 +123,5 @@ mod tests {
         assert!(validate_archive_entry_path("foo/../../bar").is_err());
         assert!(validate_archive_entry_path("").is_err());
         assert!(validate_archive_entry_path("C:\\windows").is_err());
-    }
-
-    #[test]
-    fn backups_never_inside_plugin_root() {
-        let p = PluginPaths::production("/home/u", None);
-        assert!(!p.backups_dir.starts_with(&p.plugin_root));
     }
 }

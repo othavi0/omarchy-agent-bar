@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 use tokio::time::timeout;
 
@@ -66,15 +66,12 @@ impl ProcessSpec {
     }
 }
 
-/// Captured process output after redaction of controls/ANSI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessOutput {
     pub exit_code: Option<i32>,
     pub stdout: String,
     pub stderr: String,
     pub timed_out: bool,
-    pub stdout_truncated: bool,
-    pub stderr_truncated: bool,
 }
 
 /// Process runner failure independent of provider domain state.
@@ -126,7 +123,6 @@ impl ProcessRunner for TokioProcessRunner {
     }
 }
 
-/// Execute `spec` without a shell, enforcing timeout and output caps.
 pub async fn run_process(spec: &ProcessSpec) -> Result<ProcessOutput, ProcessError> {
     let program_name = spec
         .program
@@ -163,68 +159,14 @@ pub async fn run_process(spec: &ProcessSpec) -> Result<ProcessOutput, ProcessErr
     })?;
     let group_leader = child.id().filter(|_| spec.own_process_group);
 
-    let mut stdout_pipe = child.stdout.take();
-    let mut stderr_pipe = child.stderr.take();
-    let max_out = spec.max_stdout_bytes;
-    let max_err = spec.max_stderr_bytes;
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
 
     let read_fut = async {
-        let stdout_task = async {
-            let mut buf = Vec::new();
-            let mut truncated = false;
-            if let Some(pipe) = stdout_pipe.as_mut() {
-                let mut chunk = [0u8; 8192];
-                loop {
-                    let n = pipe.read(&mut chunk).await?;
-                    if n == 0 {
-                        break;
-                    }
-                    if truncated {
-                        // Drain so the child cannot block on a full pipe.
-                        continue;
-                    }
-                    let remaining = max_out.saturating_sub(buf.len());
-                    if remaining == 0 {
-                        truncated = true;
-                        continue;
-                    }
-                    let take = n.min(remaining);
-                    buf.extend_from_slice(&chunk[..take]);
-                    if take < n {
-                        truncated = true;
-                    }
-                }
-            }
-            Ok::<_, std::io::Error>((buf, truncated))
-        };
-        let stderr_task = async {
-            let mut buf = Vec::new();
-            let mut truncated = false;
-            if let Some(pipe) = stderr_pipe.as_mut() {
-                let mut chunk = [0u8; 8192];
-                loop {
-                    let n = pipe.read(&mut chunk).await?;
-                    if n == 0 {
-                        break;
-                    }
-                    if truncated {
-                        continue;
-                    }
-                    let remaining = max_err.saturating_sub(buf.len());
-                    if remaining == 0 {
-                        truncated = true;
-                        continue;
-                    }
-                    let take = n.min(remaining);
-                    buf.extend_from_slice(&chunk[..take]);
-                    if take < n {
-                        truncated = true;
-                    }
-                }
-            }
-            Ok::<_, std::io::Error>((buf, truncated))
-        };
-        let (stdout, stderr) = tokio::join!(stdout_task, stderr_task);
+        let (stdout, stderr) = tokio::join!(
+            read_capped(stdout_pipe, spec.max_stdout_bytes),
+            read_capped(stderr_pipe, spec.max_stderr_bytes)
+        );
         Ok::<_, std::io::Error>((stdout?, stderr?))
     };
 
@@ -240,16 +182,12 @@ pub async fn run_process(spec: &ProcessSpec) -> Result<ProcessOutput, ProcessErr
     .await;
 
     match joined {
-        Ok(Ok(((stdout_raw, stdout_truncated), (stderr_raw, stderr_truncated), status))) => {
-            Ok(ProcessOutput {
-                exit_code: status.code(),
-                stdout: redact_process_bytes(&stdout_raw),
-                stderr: redact_process_bytes(&stderr_raw),
-                timed_out: false,
-                stdout_truncated,
-                stderr_truncated,
-            })
-        }
+        Ok(Ok((stdout_raw, stderr_raw, status))) => Ok(ProcessOutput {
+            exit_code: status.code(),
+            stdout: redact_process_bytes(&stdout_raw),
+            stderr: redact_process_bytes(&stderr_raw),
+            timed_out: false,
+        }),
         Ok(Err(err)) => Err(ProcessError::Io(err)),
         Err(_elapsed) => {
             if let Some(pgid) = group_leader {
@@ -262,10 +200,29 @@ pub async fn run_process(spec: &ProcessSpec) -> Result<ProcessOutput, ProcessErr
                 stdout: String::new(),
                 stderr: String::new(),
                 timed_out: true,
-                stdout_truncated: false,
-                stderr_truncated: false,
             })
         }
+    }
+}
+
+/// Keep at most `max` bytes and drain the rest, so a chatty child never blocks
+/// on a full pipe.
+async fn read_capped<R: AsyncRead + Unpin>(
+    pipe: Option<R>,
+    max: usize,
+) -> std::io::Result<Vec<u8>> {
+    let mut buf = Vec::new();
+    let Some(mut pipe) = pipe else {
+        return Ok(buf);
+    };
+    let mut chunk = [0u8; 8192];
+    loop {
+        let n = pipe.read(&mut chunk).await?;
+        if n == 0 {
+            return Ok(buf);
+        }
+        let take = n.min(max.saturating_sub(buf.len()));
+        buf.extend_from_slice(&chunk[..take]);
     }
 }
 
@@ -368,11 +325,7 @@ mod tests {
                 .with_timeout(Duration::from_secs(2))
         };
         let out = TokioProcessRunner.run(&spec).await.unwrap();
-        assert!(out.stdout.len() <= 64 || out.stdout_truncated);
-        if program.ends_with("printf") {
-            assert!(out.stdout_truncated || out.stdout.len() == 64);
-            assert!(out.stdout.len() <= 64);
-        }
+        assert_eq!(out.stdout.len(), 64);
     }
 
     #[tokio::test]

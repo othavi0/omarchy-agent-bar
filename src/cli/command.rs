@@ -118,30 +118,6 @@ pub enum HelpTopic {
 }
 
 impl HelpTopic {
-    pub const ALL: [HelpTopic; 8] = [
-        HelpTopic::Status,
-        HelpTopic::Login,
-        HelpTopic::Config,
-        HelpTopic::Update,
-        HelpTopic::Uninstall,
-        HelpTopic::Reset,
-        HelpTopic::Help,
-        HelpTopic::Version,
-    ];
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            HelpTopic::Status => "status",
-            HelpTopic::Login => "login",
-            HelpTopic::Config => "config",
-            HelpTopic::Update => "update",
-            HelpTopic::Uninstall => "uninstall",
-            HelpTopic::Reset => "reset",
-            HelpTopic::Help => "help",
-            HelpTopic::Version => "version",
-        }
-    }
-
     pub fn parse_word(word: &str) -> Option<Self> {
         match word {
             "status" => Some(HelpTopic::Status),

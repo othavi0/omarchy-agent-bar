@@ -60,8 +60,6 @@ fn ok_output() -> ProcessOutput {
         stdout: String::new(),
         stderr: String::new(),
         timed_out: false,
-        stdout_truncated: false,
-        stderr_truncated: false,
     }
 }
 
@@ -103,17 +101,6 @@ async fn successful_login_runs_exact_refresh_ipc_argv() {
         .await
         .unwrap();
     assert_eq!(outcome.exit_code, 0);
-    assert!(outcome.refresh_attempted);
-    assert_eq!(
-        outcome.refresh_argv.as_ref().unwrap(),
-        &vec![
-            "omarchy-shell".to_owned(),
-            "-q".to_owned(),
-            "othavi0.agent-bar".to_owned(),
-            "refresh".to_owned(),
-            "claude".to_owned(),
-        ]
-    );
     let ipc_specs = ipc.specs.lock().unwrap();
     assert_eq!(ipc_specs.len(), 1);
     assert_eq!(ipc_specs[0].program, PathBuf::from("omarchy-shell"));
@@ -144,8 +131,6 @@ async fn nonzero_login_does_not_refresh() {
         stdout: String::new(),
         stderr: String::new(),
         timed_out: false,
-        stdout_truncated: false,
-        stderr_truncated: false,
     })]);
     let ipc = ScriptedRunner::from_outputs(vec![Ok(ok_output())]);
     let discovery = discovery_ok("/usr/bin/codex");
@@ -153,7 +138,6 @@ async fn nonzero_login_does_not_refresh() {
         .await
         .unwrap();
     assert_eq!(outcome.exit_code, 3);
-    assert!(!outcome.refresh_attempted);
     assert!(ipc.specs.lock().unwrap().is_empty());
 }
 
@@ -164,8 +148,6 @@ async fn signal_or_timeout_maps_to_exit_1_without_refresh() {
         stdout: String::new(),
         stderr: String::new(),
         timed_out: true,
-        stdout_truncated: false,
-        stderr_truncated: false,
     })]);
     let ipc = ScriptedRunner::from_outputs(vec![Ok(ok_output())]);
     let discovery = discovery_ok("/usr/bin/grok");
@@ -173,7 +155,7 @@ async fn signal_or_timeout_maps_to_exit_1_without_refresh() {
         .await
         .unwrap();
     assert_eq!(outcome.exit_code, 1);
-    assert!(!outcome.refresh_attempted);
+    assert!(ipc.specs.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -185,7 +167,7 @@ async fn refresh_failure_does_not_change_successful_login_status() {
         .await
         .unwrap();
     assert_eq!(outcome.exit_code, 0);
-    assert!(outcome.refresh_attempted);
+    assert_eq!(ipc.specs.lock().unwrap().len(), 1);
 }
 
 #[test]

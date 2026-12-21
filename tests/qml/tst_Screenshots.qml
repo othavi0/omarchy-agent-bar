@@ -6,10 +6,7 @@ import "ServiceHarness.js" as ServiceHarness
 import "ViewHarness.js" as ViewHarness
 import "OverviewFixtures.js" as F
 
-// TEST-043: the evidence is the real Popup.qml with the real Service, drawn
-// against tests/qml/modules from deterministic fixtures. scripts/verify-v10-ui
-// creates the output directory; without it every capture fails.
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarScreenshots"
   when: windowShown
@@ -17,14 +14,6 @@ TestCase {
   width: 900
   height: 1200
 
-  property string repoRoot: {
-    var path = String(Qt.resolvedUrl(".")).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
   readonly property string evidenceDir: repoRoot + "/target/v10-ui-evidence"
 
   property var service: null
@@ -186,13 +175,6 @@ TestCase {
     }
     compare(popup.isOpen, true)
     compare(String(Commons.Color.background), String(Qt.color(Palette.themePalette(s.mode).background)))
-  }
-
-  function read(relPath) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + relPath, false)
-    xhr.send()
-    return String(xhr.responseText)
   }
 
   function capture(name) {

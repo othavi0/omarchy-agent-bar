@@ -338,9 +338,10 @@ pub async fn claim_claude_reset(ctx: &ResetContext<'_>, reset_id: &str) -> Reset
 mod tests {
     use super::*;
     use crate::providers::adapter::HttpResponse;
-    use crate::providers::adapters::{FixedClock, MapFileSystem};
+    use crate::providers::adapters::MapFileSystem;
     use crate::providers::http::ScriptedHttpClient;
     use crate::providers::process::{ProcessError, ProcessOutput, ProcessSpec};
+    use crate::support::FixedClock;
     use std::sync::Mutex;
     use time::macros::datetime;
 
@@ -365,8 +366,6 @@ mod tests {
             stdout: stdout.to_owned(),
             stderr: String::new(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         })
     }
 
@@ -409,7 +408,6 @@ mod tests {
     fn ok(body: &[u8]) -> Result<HttpResponse, HttpError> {
         Ok(HttpResponse {
             status: 200,
-            final_url: "https://api.anthropic.com/x".into(),
             body: body.to_vec(),
             retry_after: None,
         })
@@ -613,7 +611,6 @@ mod tests {
         let http = scripted_http(
             Ok(HttpResponse {
                 status: 500,
-                final_url: "https://api.anthropic.com/x".into(),
                 body: b"{}".to_vec(),
                 retry_after: None,
             }),
@@ -899,7 +896,6 @@ mod tests {
             ok(CLAIMABLE_USAGE_BODY),
             Ok(HttpResponse {
                 status: 401,
-                final_url: "https://api.anthropic.com/x".into(),
                 body: b"{}".to_vec(),
                 retry_after: None,
             }),

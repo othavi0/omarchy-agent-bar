@@ -88,12 +88,6 @@ impl UpdateCheckDocument {
         Ok(s)
     }
 
-    pub fn parse_json(bytes: &[u8]) -> Result<Self, MaintenanceError> {
-        let doc: Self = serde_json::from_slice(bytes)?;
-        doc.validate()?;
-        Ok(doc)
-    }
-
     pub fn validate(&self) -> Result<(), MaintenanceError> {
         if self.schema_version != 1 {
             return Err(MaintenanceError::msg(
@@ -156,7 +150,6 @@ impl UpdateCheckDocument {
 #[derive(Debug, Clone)]
 pub struct ReleaseHttpResponse {
     pub status: u16,
-    pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
 }
 
@@ -222,21 +215,12 @@ impl ReleaseHttp for ReqwestReleaseHttp {
                 .await
                 .map_err(|e| MaintenanceError::msg(format!("release GET failed: {e}")))?;
             let status = response.status().as_u16();
-            let hdrs = response
-                .headers()
-                .iter()
-                .map(|(k, v)| (k.as_str().to_string(), v.to_str().unwrap_or("").to_string()))
-                .collect();
             let body = response
                 .bytes()
                 .await
                 .map_err(|e| MaintenanceError::msg(format!("body read: {e}")))?
                 .to_vec();
-            Ok(ReleaseHttpResponse {
-                status,
-                headers: hdrs,
-                body,
-            })
+            Ok(ReleaseHttpResponse { status, body })
         })
     }
 }
@@ -451,15 +435,6 @@ pub struct UninstallConfirmation {
 }
 
 impl UninstallConfirmation {
-    pub fn expected(purge: bool) -> Self {
-        Self {
-            schema_version: 1,
-            operation: "uninstall".into(),
-            confirmed: true,
-            purge_settings_and_backups: purge,
-        }
-    }
-
     /// Parse exactly one JSON object followed by optional whitespace and EOF.
     pub fn parse_strict(bytes: &[u8], expect_purge: bool) -> Result<Self, MaintenanceError> {
         let text = std::str::from_utf8(bytes)
@@ -577,7 +552,7 @@ mod tests {
     use super::*;
     use crate::plugin::bundle::{BundleBuilder, BundleValidator};
     use crate::providers::{ProcessError, ProcessOutput};
-    use crate::support::Clock;
+    use crate::support::FixedClock;
     use std::os::unix::fs::PermissionsExt;
     use std::sync::Mutex;
     use tempfile::tempdir;
@@ -635,13 +610,6 @@ mod tests {
         }
     }
 
-    struct FixedClock(OffsetDateTime);
-    impl Clock for FixedClock {
-        fn now_utc(&self) -> OffsetDateTime {
-            self.0
-        }
-    }
-
     fn sample_compatible() -> UpdateCompatible {
         UpdateCompatible {
             version: "10.1.0".into(),
@@ -686,13 +654,13 @@ mod tests {
         assert!(json.ends_with('\n'));
         assert!(json.contains("\"schemaVersion\":1") || json.contains("\"schemaVersion\": 1"));
         assert!(json.contains("\"reinstallRequired\":false"));
-        let parsed = UpdateCheckDocument::parse_json(json.trim_end().as_bytes()).unwrap();
+        let parsed: UpdateCheckDocument = serde_json::from_str(&json).unwrap();
         assert!(parsed.available);
         let mut v = serde_json::to_value(&doc).unwrap();
         v.as_object_mut()
             .unwrap()
             .insert("extra".into(), serde_json::json!(true));
-        assert!(UpdateCheckDocument::parse_json(&serde_json::to_vec(&v).unwrap()).is_err());
+        assert!(serde_json::from_value::<UpdateCheckDocument>(v).is_err());
     }
 
     #[test]
@@ -756,7 +724,6 @@ mod tests {
     fn update_check_available_when_receipt_newer() {
         let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {
             status: 200,
-            headers: vec![],
             body: receipt_json("10.1.0", MINIMUM_QUICKSHELL_VERSION),
         })]);
         let clock = FixedClock(OffsetDateTime::parse("2026-07-26T18:42:00Z", &Rfc3339).unwrap());
@@ -789,7 +756,6 @@ mod tests {
     fn update_check_up_to_date_when_receipt_equal() {
         let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {
             status: 200,
-            headers: vec![],
             body: receipt_json("10.0.0", MINIMUM_QUICKSHELL_VERSION),
         })]);
         let clock = FixedClock(OffsetDateTime::now_utc());
@@ -809,7 +775,6 @@ mod tests {
     fn update_check_incompatible_quickshell_yields_no_offer() {
         let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {
             status: 200,
-            headers: vec![],
             body: receipt_json("10.1.0", "99.0.0"),
         })]);
         let clock = FixedClock(OffsetDateTime::now_utc());
@@ -823,14 +788,10 @@ mod tests {
         assert!(doc.latest_compatible.is_none());
     }
 
-    /// A probe reporting an installed Quickshell older than the receipt's
-    /// minimum must never offer the release, even though the receipt itself
-    /// is newer (BUNDLE-021 compatibility gate).
     #[test]
     fn update_check_below_minimum_quickshell_yields_no_offer() {
         let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {
             status: 200,
-            headers: vec![],
             body: receipt_json("10.1.0", MINIMUM_QUICKSHELL_VERSION),
         })]);
         let clock = FixedClock(OffsetDateTime::now_utc());
@@ -848,7 +809,6 @@ mod tests {
     fn update_check_reinstall_required_forces_null_offer() {
         let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {
             status: 200,
-            headers: vec![],
             body: receipt_json("10.1.0", MINIMUM_QUICKSHELL_VERSION),
         })]);
         let clock = FixedClock(OffsetDateTime::now_utc());
@@ -905,7 +865,6 @@ mod tests {
         for (needle, body) in cases {
             let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {
                 status: 200,
-                headers: vec![],
                 body: serde_json::to_vec(&body).unwrap(),
             })]);
             let err = UpdateCheck::run(&http, &clock, &probe, false).unwrap_err();
@@ -920,7 +879,6 @@ mod tests {
 
         let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {
             status: 404,
-            headers: vec![],
             body: vec![],
         })]);
         let err = UpdateCheck::run(&http, &clock, &probe, false).unwrap_err();
@@ -928,7 +886,6 @@ mod tests {
 
         let http = ScriptedReleaseHttp::with_responses(vec![Ok(ReleaseHttpResponse {
             status: 200,
-            headers: vec![],
             body: b"not json".to_vec(),
         })]);
         let err = UpdateCheck::run(&http, &clock, &probe, false).unwrap_err();
@@ -1137,8 +1094,6 @@ mod tests {
             stdout: stdout.to_string(),
             stderr: String::new(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         }
     }
 
@@ -1166,8 +1121,6 @@ mod tests {
             stdout: String::new(),
             stderr: "command not found".into(),
             timed_out: false,
-            stdout_truncated: false,
-            stderr_truncated: false,
         }));
         let probe = UpdateCheckProbe::probe_with_runner(&runner).await;
         assert_eq!(probe.quickshell_version, MINIMUM_QUICKSHELL_VERSION);
@@ -1180,8 +1133,6 @@ mod tests {
             stdout: String::new(),
             stderr: String::new(),
             timed_out: true,
-            stdout_truncated: false,
-            stderr_truncated: false,
         }));
         let probe = UpdateCheckProbe::probe_with_runner(&runner).await;
         assert_eq!(probe.quickshell_version, MINIMUM_QUICKSHELL_VERSION);

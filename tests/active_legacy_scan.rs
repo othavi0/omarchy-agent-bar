@@ -343,7 +343,7 @@ fn required_dependency_owners() -> BTreeMap<&'static str, &'static str> {
         ("serde_json", "status/settings/cache/plugin JSON contracts"),
         ("thiserror", "typed domain errors across modules"),
         ("time", "clock, status timestamps, provider windows"),
-        ("tempfile", "atomic writes and isolated tests"),
+        ("tempfile", "isolated tests"),
         ("log", "stderr diagnostics for cache/notifications"),
         ("env_logger", "helper binary stderr logger init"),
         ("tokio", "async process/HTTP collection runtime"),

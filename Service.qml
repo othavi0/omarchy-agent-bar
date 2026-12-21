@@ -45,12 +45,9 @@ Item {
   property var maintenanceState: Maintenance.maintenanceIdle()
   property var maintenanceUi: Maintenance.maintenanceUiIdle("")
   property var pendingForcedTargets: Core.emptyPending()
-  property int loginRequestCount: 0
-  property string lastLoginProviderId: ""
   property var lastLoginArgv: null
   property var lastRestartShellArgv: null
   property int restartShellRequestCount: 0
-  property string lastViewInstallationUrl: ""
   property var pendingMaintenanceIntention: null
   property string restartPendingVersion: ""
   readonly property bool restartPending: restartPendingVersion.length > 0
@@ -90,13 +87,11 @@ Item {
   property string helperVersion: ""
   property bool versionReady: false
   property bool versionFailed: false
-  property bool collectionStarted: false
 
   property int settingsGeneration: 0
   property string pendingSettingsPayload: ""
 
   property int refreshRequestCount: 0
-  property string lastRefreshProviderId: ""
   property int settingsSaveCount: 0
   property bool pollEnabled: true
   property double nowMs: Date.now()
@@ -132,12 +127,10 @@ Item {
       lanes[key].clearStall()
   }
 
-  // IPC refresh(providerId) — queue one cache-bypass provider refresh.
   function refresh(providerId) {
     var result = Core.refreshResult(providerId)
     if (result !== "ok")
       return result
-    lastRefreshProviderId = String(providerId)
     refreshRequestCount++
     refreshProvider(String(providerId), true)
     return "ok"
@@ -303,9 +296,7 @@ Item {
     var argv = Maintenance.loginDetachedArgv(rootPath, providerId)
     if (!argv)
       return
-    lastLoginProviderId = String(providerId)
     lastLoginArgv = argv.slice()
-    loginRequestCount++
     if (testMode)
       return
     Quickshell.execDetached(argv)
@@ -483,7 +474,6 @@ Item {
     var target = String(url || "")
     if (target.indexOf("https://") !== 0)
       return
-    lastViewInstallationUrl = target
     Qt.openUrlExternally(target)
   }
 
@@ -598,7 +588,6 @@ Item {
   }
 
   function beginCollection() {
-    collectionStarted = true
     pollTimer.restart()
     kickStatus()
   }

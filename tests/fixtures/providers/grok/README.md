@@ -10,4 +10,3 @@ values sanitized; no credentials, identifiers, or account labels are kept.
 | `billing-credits-no-quota.json` | `?format=credits` | X Premium account, verbatim shape: no `creditUsagePercent`, no `subscriptionTiers`. |
 | `billing-monthly-zero.json` | no `format` | X Premium account, verbatim shape: `monthlyLimit.val` and `used.val` are `0`. |
 | `billing-monthly-limit.json` | no `format` | Same shape as above with `monthlyLimit`/`used` set to non-zero values to exercise the ratio; a live positive-limit capture is still wanted. |
-| `signals-recent.json` | local `~/.grok` signals | Context tokens only. |

@@ -138,6 +138,4 @@ fn schema_contract_support_seams_are_object_safe() {
     let cargo = workspace_root().join("Cargo.toml");
     let bytes = fs.read(Path::new(&cargo)).expect("read Cargo.toml");
     assert!(!bytes.is_empty());
-    let meta = fs.metadata(Path::new(&cargo)).expect("metadata Cargo.toml");
-    assert!(meta.len > 0);
 }

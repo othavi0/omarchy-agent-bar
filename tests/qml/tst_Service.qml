@@ -4,20 +4,11 @@ import "../../CoreService.js" as Core
 import "../../CoreView.js" as View
 import "ServiceHarness.js" as Harness
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarService"
   when: windowShown
 
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
   property string serviceUrl: "file://" + repoRoot + "/Service.qml"
   property string manifestPath: repoRoot + "/manifest.json"
   property var service: null
@@ -65,21 +56,6 @@ TestCase {
     })
   }
 
-  function validSettings() {
-    return {
-      schemaVersion: 1,
-      providers: [
-        { id: "claude", enabled: true },
-        { id: "codex", enabled: true },
-        { id: "grok", enabled: false },
-        { id: "antigravity", enabled: false }
-      ],
-      display: { metric: "remaining" },
-      refreshIntervalSeconds: 60,
-      notifications: { enabled: true }
-    }
-  }
-
   function loadManifest() {
     var xhr = new XMLHttpRequest()
     xhr.open("GET", "file://" + manifestPath, false)
@@ -109,9 +85,7 @@ TestCase {
     var s = createService()
     compare(s.health("10.3.17"), "ok")
     compare(s.health("9.0.0"), "unknown")
-    compare(s.collectionStarted, false)
     s.beginCollection()
-    compare(s.collectionStarted, true)
     compare(s.lanes.status.busy, true)
   }
 
@@ -248,7 +222,7 @@ TestCase {
     s.beginCollection()
     finishLane(s, "status", 0, validEnvelope())
     s.openSettings("mon-a")
-    finishLane(s, "settingsRead", 0, JSON.stringify(validSettings()))
+    finishLane(s, "settingsRead", 0, JSON.stringify(Harness.validSettings()))
     compare(s.settingsState.phase, "clean")
     verify(s.settingsState.snapshot !== null)
     verify(s.settingsDraft !== null)
@@ -270,10 +244,7 @@ TestCase {
   }
 
   function test_service_qml_declares_every_process_lane() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", serviceUrl, false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = read("Service.qml")
     verify(src.indexOf("id: versionProbe") >= 0)
     verify(src.indexOf("id: statusProcess") >= 0)
     verify(src.indexOf("id: settingsReadProcess") >= 0)
@@ -287,10 +258,7 @@ TestCase {
   }
 
   function test_service_qml_declares_a_lane_per_process_and_destruction() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", serviceUrl, false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = read("Service.qml")
     verify(src.indexOf("id: versionProbeLane") >= 0)
     verify(src.indexOf("id: statusLane") >= 0)
     verify(src.indexOf("id: settingsReadLane") >= 0)
@@ -313,10 +281,7 @@ TestCase {
   // Live Quattro: duplicate Component.onCompleted → "Property value set multiple times"
   // and the service never loads (bar chips disappear).
   function test_service_qml_has_single_component_on_completed() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", serviceUrl, false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = read("Service.qml")
     var re = /Component\.onCompleted/g
     var count = 0
     while (re.exec(src) !== null)
@@ -329,10 +294,7 @@ TestCase {
   // Quickshell StdioCollector.text is read-only; assigning throws TypeError and
   // aborts the version probe before Process.running is set (live bar stuck loading).
   function test_service_qml_does_not_assign_stdio_collector_text() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", serviceUrl, false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = read("Service.qml")
     verify(src.indexOf("versionOut.text =") < 0)
     verify(src.indexOf("versionErr.text =") < 0)
     verify(src.indexOf("statusOut.text =") < 0)
@@ -341,10 +303,7 @@ TestCase {
 
   // Live Quattro createObject sets manifest after construction completes.
   function test_service_qml_defers_probe_until_helper_path() {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", serviceUrl, false)
-    xhr.send()
-    var src = String(xhr.responseText)
+    var src = read("Service.qml")
     verify(src.indexOf("function tryStartProduction") >= 0)
     verify(src.indexOf("onManifestChanged") >= 0)
     verify(src.indexOf("onHelperPathChanged") >= 0)

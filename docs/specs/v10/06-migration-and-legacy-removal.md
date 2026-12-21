@@ -234,7 +234,7 @@ omarchy-restart-shell` themself.
 The pre-conversion stage/quarantine sibling and cross-filesystem-safe
 quarantine paths (`PluginPaths::stage_dir`, `quarantine_dir`,
 `settings_quarantine`, `cache_quarantine`, `backups_quarantine`) are no
-longer produced by any live command path. `PluginPaths::backups_dir`
+longer produced by any live command path. The backups directory
 (`$XDG_STATE_HOME/agent-bar/backups/<stamp>/`) holds no live writer either
 since the 2026-09-15 amendment retired the v9-to-v10 settings migration and
 `doctor clean` that used to write there; existing backups under that path

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::cache::{entry_from_status, CacheCoordinator, CachePaths, CacheStore, CachedProvider};
-use crate::cli::{CacheMode, NotificationMode, ProviderId, StatusFormat};
+use crate::cli::{CacheMode, NotificationMode, ProviderId, StatusOptions};
 use crate::notifications::{
     NotificationEvaluator, NotificationPaths, NotificationStateStore, NotifySendDispatcher,
 };
@@ -20,25 +20,6 @@ use crate::status::schema::{
 };
 use crate::support::{Clock, FileSystem, RealFileSystem, SharedMaintenanceGate, SystemClock};
 use time::OffsetDateTime;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CollectRequest {
-    pub format: StatusFormat,
-    pub provider: Option<ProviderId>,
-    pub cache: CacheMode,
-    pub notifications: NotificationMode,
-}
-
-impl Default for CollectRequest {
-    fn default() -> Self {
-        Self {
-            format: StatusFormat::Human,
-            provider: None,
-            cache: CacheMode::Use,
-            notifications: NotificationMode::Skip,
-        }
-    }
-}
 
 pub struct StatusCoordinator<C, F, P, H>
 where
@@ -102,7 +83,7 @@ where
 {
     pub async fn collect(
         &self,
-        request: CollectRequest,
+        request: StatusOptions,
     ) -> Result<StatusEnvelope, StatusCoordError> {
         let requested_at = self.clock.now_utc();
         let settings = self
@@ -184,7 +165,7 @@ where
 
         if !entries.is_empty() {
             self.cache_store
-                .merge_providers(entries, self.clock.now_utc())
+                .merge_providers(entries)
                 .map_err(|err| StatusCoordError::Cache(err.to_string()))?;
         }
 
@@ -223,7 +204,6 @@ where
         Ok(envelope)
     }
 
-    /// The status plus the provider's `Retry-After` instant, if it sent one.
     async fn collect_one(&self, id: ProviderId) -> (ProviderStatus, Option<OffsetDateTime>) {
         let adapter = adapter_for(id);
         let discovery = adapter
@@ -235,7 +215,6 @@ where
             fs: &self.fs,
             process: &self.process,
             http: &self.http,
-            plugin_root: None,
         };
         let result = adapter.collect(&ctx, &discovery).await;
         let retry_at = match &result {
@@ -375,46 +354,17 @@ mod tests {
     use super::*;
     use crate::cache::entry_from_status;
     use crate::cache::schema::CacheDocument;
+    use crate::cli::StatusFormat;
     use crate::providers::adapter::{BoxFuture, HttpError, HttpResponse};
+    use crate::providers::adapters::MapFileSystem;
     use crate::providers::process::{ProcessError, ProcessOutput};
     use crate::settings::schema::Settings as SettingsDocument;
     use crate::status::schema::{DataSource, ProviderAction, ProviderError, UsageWindow};
     use crate::support::maintenance_gate::MaintenanceGate;
+    use crate::support::FixedClock;
     use std::path::Path;
-    use std::sync::Mutex;
     use time::macros::datetime;
     use time::OffsetDateTime;
-
-    struct FixedClock(OffsetDateTime);
-    impl Clock for FixedClock {
-        fn now_utc(&self) -> OffsetDateTime {
-            self.0
-        }
-    }
-
-    #[derive(Default)]
-    struct MapFs {
-        files: Mutex<std::collections::HashMap<PathBuf, Vec<u8>>>,
-    }
-    impl FileSystem for MapFs {
-        fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
-            self.files
-                .lock()
-                .unwrap()
-                .get(path)
-                .cloned()
-                .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "missing"))
-        }
-        fn metadata(&self, path: &Path) -> std::io::Result<crate::support::FileMetadata> {
-            let b = self.read(path)?;
-            Ok(crate::support::FileMetadata {
-                len: b.len() as u64,
-                modified: None,
-                is_dir: false,
-                is_symlink: false,
-            })
-        }
-    }
 
     struct NoopProcess;
     impl ProcessRunner for NoopProcess {
@@ -430,8 +380,6 @@ mod tests {
                     stdout: String::new(),
                     stderr: String::new(),
                     timed_out: false,
-                    stdout_truncated: false,
-                    stderr_truncated: false,
                 })
             })
         }
@@ -463,15 +411,13 @@ mod tests {
     impl HttpClient for RejectingHttp {
         fn get(
             &self,
-            url: &str,
+            _url: &str,
             _headers: &[(&str, &str)],
             _max_body_bytes: usize,
         ) -> BoxFuture<'_, Result<HttpResponse, HttpError>> {
-            let final_url = url.to_owned();
             Box::pin(async move {
                 Ok(HttpResponse {
                     status: 401,
-                    final_url,
                     body: br#"{"error":"unauthorized"}"#.to_vec(),
                     retry_after: None,
                 })
@@ -480,16 +426,14 @@ mod tests {
 
         fn post(
             &self,
-            url: &str,
+            _url: &str,
             _headers: &[(&str, &str)],
             _body: Vec<u8>,
             _max_body_bytes: usize,
         ) -> BoxFuture<'_, Result<HttpResponse, HttpError>> {
-            let final_url = url.to_owned();
             Box::pin(async move {
                 Ok(HttpResponse {
                     status: 401,
-                    final_url,
                     body: br#"{"error":"unauthorized"}"#.to_vec(),
                     retry_after: None,
                 })
@@ -500,7 +444,7 @@ mod tests {
     fn coord_at(
         dir: &Path,
         now: OffsetDateTime,
-    ) -> StatusCoordinator<FixedClock, MapFs, NoopProcess, NoopHttp> {
+    ) -> StatusCoordinator<FixedClock, MapFileSystem, NoopProcess, NoopHttp> {
         coord_with_http(dir, now, NoopHttp)
     }
 
@@ -508,13 +452,13 @@ mod tests {
         dir: &Path,
         now: OffsetDateTime,
         http: H,
-    ) -> StatusCoordinator<FixedClock, MapFs, NoopProcess, H> {
+    ) -> StatusCoordinator<FixedClock, MapFileSystem, NoopProcess, H> {
         let gate = Arc::new(MaintenanceGate::open(dir.join("m.lock")).unwrap());
         let settings_store = SettingsStore::new(dir.join("settings.json"), gate.clone());
         settings_store.apply(&SettingsDocument::defaults()).unwrap();
         StatusCoordinator {
             clock: FixedClock(now),
-            fs: MapFs::default(),
+            fs: MapFileSystem::default(),
             process: NoopProcess,
             http,
             env: ExecutionEnvironment {
@@ -563,14 +507,13 @@ mod tests {
     impl HttpClient for TooManyRequests {
         fn get(
             &self,
-            url: &str,
+            _url: &str,
             _headers: &[(&str, &str)],
             _max_body_bytes: usize,
         ) -> BoxFuture<'_, Result<HttpResponse, HttpError>> {
             self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let response = HttpResponse {
                 status: 429,
-                final_url: url.to_owned(),
                 body: br#"{"error":"rate_limited"}"#.to_vec(),
                 retry_after: self.retry_after,
             };
@@ -592,9 +535,9 @@ mod tests {
         dir: &Path,
         now: OffsetDateTime,
         retry_after: Option<crate::providers::adapter::RetryAfter>,
-    ) -> StatusCoordinator<FixedClock, MapFs, NoopProcess, TooManyRequests> {
-        let coord = coord_with_http(dir, now, TooManyRequests::new(retry_after));
-        coord.fs.files.lock().unwrap().insert(
+    ) -> StatusCoordinator<FixedClock, MapFileSystem, NoopProcess, TooManyRequests> {
+        let mut coord = coord_with_http(dir, now, TooManyRequests::new(retry_after));
+        coord.fs.files.insert(
             dir.join("home/.claude/.credentials.json"),
             br#"{"claudeAiOauth":{"accessToken":"SYNTH_TOKEN_NOT_REAL","expiresAt":4102444800000,"rateLimitTier":"default_claude_max_20x"}}"#.to_vec(),
         );
@@ -602,10 +545,10 @@ mod tests {
     }
 
     async fn poll_claude<H: HttpClient>(
-        coord: &StatusCoordinator<FixedClock, MapFs, NoopProcess, H>,
+        coord: &StatusCoordinator<FixedClock, MapFileSystem, NoopProcess, H>,
     ) -> ProviderStatus {
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Claude),
                 cache: CacheMode::Use,
@@ -626,7 +569,6 @@ mod tests {
             .merge_provider(
                 ProviderId::Claude,
                 entry_from_status(ready_claude(t0), t0, t0, CLAUDE.cache_ttl),
-                t0,
             )
             .unwrap();
 
@@ -725,7 +667,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let coord = coord_at(dir.path(), datetime!(2026-07-26 18:42:00 UTC));
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Grok),
                 cache: CacheMode::Bypass,
@@ -743,11 +685,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let coord = coord_at(dir.path(), datetime!(2026-07-26 18:42:00 UTC));
         let four = br#"{"schemaVersion":1,"providers":[{"id":"claude","enabled":true},{"id":"codex","enabled":true},{"id":"amp","enabled":true},{"id":"grok","enabled":true}],"display":{"metric":"remaining"},"refreshIntervalSeconds":60,"notifications":{"enabled":true}}"#;
-        std::fs::write(coord.settings_store.path(), four).unwrap();
-        let before = std::fs::read(coord.settings_store.path()).unwrap();
+        let settings_path = dir.path().join("settings.json");
+        std::fs::write(&settings_path, four).unwrap();
+        let before = std::fs::read(&settings_path).unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: None,
                 cache: CacheMode::Bypass,
@@ -765,14 +708,14 @@ mod tests {
             vec![ProviderId::Claude, ProviderId::Codex, ProviderId::Grok]
         );
         assert!(!ids.contains(&ProviderId::Antigravity));
-        assert_eq!(std::fs::read(coord.settings_store.path()).unwrap(), before);
+        assert_eq!(std::fs::read(&settings_path).unwrap(), before);
     }
 
     #[tokio::test]
     async fn notifications_skip_is_default_and_does_not_require_notify_send() {
         let dir = tempfile::tempdir().unwrap();
         let coord = coord_at(dir.path(), datetime!(2026-07-26 18:42:00 UTC));
-        let req = CollectRequest::default();
+        let req = StatusOptions::default();
         assert_eq!(req.notifications, NotificationMode::Skip);
         let envelope = coord.collect(req).await.unwrap();
         assert!(!envelope.providers().is_empty() || envelope.providers().is_empty());
@@ -788,11 +731,11 @@ mod tests {
         let entry = entry_from_status(status, now, now, std::time::Duration::from_secs(300));
         coord
             .cache_store
-            .merge_provider(ProviderId::Claude, entry, now)
+            .merge_provider(ProviderId::Claude, entry)
             .unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Claude),
                 cache: CacheMode::Use,
@@ -818,11 +761,11 @@ mod tests {
         let entry = entry_from_status(failed, now, now, std::time::Duration::from_secs(300));
         coord
             .cache_store
-            .merge_provider(ProviderId::Claude, entry, now)
+            .merge_provider(ProviderId::Claude, entry)
             .unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Claude),
                 cache: CacheMode::Use,
@@ -999,8 +942,8 @@ mod tests {
     async fn expired_grok_token_keeps_cached_reading_as_stale() {
         let dir = tempfile::tempdir().unwrap();
         let now = datetime!(2026-09-04 06:00:00 UTC);
-        let coord = coord_with_http(dir.path(), now, RejectingHttp);
-        coord.fs.files.lock().unwrap().insert(
+        let mut coord = coord_with_http(dir.path(), now, RejectingHttp);
+        coord.fs.files.insert(
             dir.path().join("home").join(".grok").join("auth.json"),
             br#"{"https://auth.x.ai::client":{"key":"SYNTH_GROK_KEY_NOT_REAL","first_name":"Ada","expires_at":"2026-09-04T05:39:31.448014581Z","auth_mode":"oidc"}}"#
                 .to_vec(),
@@ -1020,12 +963,11 @@ mod tests {
             .merge_provider(
                 ProviderId::Grok,
                 entry_from_status(prior, earlier, earlier, GROK.cache_ttl),
-                earlier,
             )
             .unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Grok),
                 cache: CacheMode::Bypass,
@@ -1075,7 +1017,7 @@ mod tests {
         let entry = entry_from_status(status, t0, t0, std::time::Duration::from_secs(90));
         coord
             .cache_store
-            .merge_provider(ProviderId::Grok, entry, t0)
+            .merge_provider(ProviderId::Grok, entry)
             .unwrap();
         coord.cache_coord.complete_generation(rev, t0);
         assert!(!coord.cache_coord.bypass_accepts(ProviderId::Grok, t1));
@@ -1087,13 +1029,13 @@ mod tests {
         let entry2 = entry_from_status(status2, t1, t2, std::time::Duration::from_secs(90));
         coord
             .cache_store
-            .merge_provider(ProviderId::Grok, entry2, t2)
+            .merge_provider(ProviderId::Grok, entry2)
             .unwrap();
         coord.cache_coord.complete_generation(rev2, t2);
         assert!(coord.cache_coord.bypass_accepts(ProviderId::Grok, t1));
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Grok),
                 cache: CacheMode::Bypass,
@@ -1114,7 +1056,7 @@ mod tests {
         let entry = entry_from_status(status, now, now, std::time::Duration::from_secs(300));
         let err = _coord
             .cache_store
-            .merge_provider(ProviderId::Claude, entry, now)
+            .merge_provider(ProviderId::Claude, entry)
             .unwrap_err();
         assert!(matches!(
             err,
@@ -1135,12 +1077,12 @@ mod tests {
         let entry = entry_from_status(status, t1, t1, std::time::Duration::from_secs(90));
         coord
             .cache_store
-            .merge_provider(ProviderId::Grok, entry, t1)
+            .merge_provider(ProviderId::Grok, entry)
             .unwrap();
         coord.cache_coord.complete_generation(rev, t1);
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: Some(ProviderId::Grok),
                 cache: CacheMode::Bypass,
@@ -1182,8 +1124,6 @@ mod tests {
                     stdout: String::new(),
                     stderr: String::new(),
                     timed_out: false,
-                    stdout_truncated: false,
-                    stderr_truncated: false,
                 })
             })
         }
@@ -1210,7 +1150,6 @@ mod tests {
                 tokio::time::sleep(dur).await;
                 Ok(HttpResponse {
                     status: 200,
-                    final_url: "https://cli-chat-proxy.grok.com/v1/billing".into(),
                     body: br#"{"creditUsagePercent": 10.0}"#.to_vec(),
                     retry_after: None,
                 })
@@ -1228,8 +1167,6 @@ mod tests {
         }
     }
 
-    /// CACHE-PERF-01: a cold poll over N providers must take the wall time of
-    /// the slowest provider, not the sum of every provider's latency.
     #[tokio::test(start_paused = true)]
     async fn collect_runs_providers_concurrently_not_sequentially() {
         let dir = tempfile::tempdir().unwrap();
@@ -1237,12 +1174,8 @@ mod tests {
         std::fs::create_dir_all(&bin_dir).unwrap();
         let antigravity_exe = bin_dir.join("agy");
         std::fs::write(&antigravity_exe, b"#!/bin/sh\n").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&antigravity_exe, std::fs::Permissions::from_mode(0o755))
-                .unwrap();
-        }
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&antigravity_exe, std::fs::Permissions::from_mode(0o755)).unwrap();
 
         let now = datetime!(2026-09-15 12:00:00 UTC);
         let gate = Arc::new(MaintenanceGate::open(dir.path().join("m.lock")).unwrap());
@@ -1261,9 +1194,7 @@ mod tests {
 
         let coord = StatusCoordinator {
             clock: FixedClock(now),
-            fs: MapFs {
-                files: Mutex::new(files),
-            },
+            fs: MapFileSystem { files },
             process: SleepProcess(std::time::Duration::from_millis(300)),
             http: SleepHttp(std::time::Duration::from_millis(900)),
             env: ExecutionEnvironment {
@@ -1292,7 +1223,7 @@ mod tests {
 
         let start = tokio::time::Instant::now();
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: None,
                 cache: CacheMode::Bypass,
@@ -1314,8 +1245,6 @@ mod tests {
         );
     }
 
-    /// CACHE-PERF-02: one `collect()` over N providers writes the on-disk
-    /// cache once, bumping `revision` by exactly 1, not once per provider.
     #[tokio::test]
     async fn collect_writes_the_cache_once_per_poll_not_once_per_provider() {
         let dir = tempfile::tempdir().unwrap();
@@ -1328,7 +1257,7 @@ mod tests {
         coord.settings_store.apply(&settings).unwrap();
 
         let envelope = coord
-            .collect(CollectRequest {
+            .collect(StatusOptions {
                 format: StatusFormat::Json,
                 provider: None,
                 cache: CacheMode::Bypass,

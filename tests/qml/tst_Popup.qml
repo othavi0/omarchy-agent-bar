@@ -4,46 +4,17 @@ import "../../CoreView.js" as Core
 import "../../CoreService.js" as Service
 import "ViewHarness.js" as ViewHarness
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarPopup"
   when: windowShown
   visible: true
 
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
-  }
-
-  function blockEnd(src, start) {
-    var open = src.indexOf("{", start)
-    var depth = 0
-    for (var i = open; i < src.length; i++) {
-      if (src[i] === "{")
-        depth++
-      else if (src[i] === "}" && --depth === 0)
-        return i
-    }
-    return -1
-  }
-
   function test_restart_banner_is_one_line_with_a_restart_button() {
-    var banner = ViewHarness.createView(repoRoot, "components/RestartBanner.qml", testCase, testCase,
+    var banner = ViewHarness.createReal(repoRoot, "components/RestartBanner.qml", testCase, testCase,
                                         { width: 420, version: "10.6.2" })
     var lines = ViewHarness.findAll(banner, function (item) {
-      return item.textFormat !== undefined && item.text !== undefined && item.bordered === undefined
+      return item.textFormat !== undefined && item.visible && item.text !== "Restart shell"
     })
     compare(lines.length, 1)
     compare(lines[0].text, "10.6.2 installed. Restart the shell to load it.")
@@ -69,7 +40,7 @@ TestCase {
     var start = src.indexOf("RestartBanner {")
     verify(start > src.indexOf("id: stalledMessage"), "the banner sits under the stalled message")
     verify(start < src.indexOf("id: contentLoader"), "the banner sits above the provider content")
-    var block = src.substring(start, blockEnd(src, start))
+    var block = src.substring(start, closingBraceIndex(src, start))
     verify(block.indexOf("root.agentService.restartPending") >= 0)
     verify(block.indexOf('root.view !== "settings"') >= 0)
     verify(block.indexOf("!stalledMessage.visible") >= 0)
@@ -254,7 +225,7 @@ TestCase {
     for (var i = 0; i < files.length; i++) {
       var src = read(files[i])
       verify(src.length > 0, files[i] + " exists")
-      verify(!Core.containsMoneyCopy(src), files[i] + " has money copy")
+      verify(!ViewHarness.containsMoneyCopy(src), files[i] + " has money copy")
     }
   }
 

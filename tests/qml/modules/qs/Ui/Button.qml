@@ -23,13 +23,9 @@ Rectangle {
   property real fontSize: Style.font.body
   property real iconSize: Style.font.icon
   property real iconRotation: 0
-  property bool iconSpinning: false
   property real horizontalPadding: Style.spacing.controlPaddingX
   property real verticalPadding: Style.spacing.controlPaddingY
   property bool leftAlign: false
-  property color tooltipBackground: Commons.Color.tooltip.background
-  property color tooltipForeground: Commons.Color.tooltip.text
-  property color tooltipBorder: Commons.Color.tooltip.border
 
   readonly property bool hot: mouseArea.containsMouse || hasCursor
 

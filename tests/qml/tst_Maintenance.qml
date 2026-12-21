@@ -3,28 +3,11 @@ import QtTest
 import "../../CoreMaintenance.js" as Core
 import "ViewHarness.js" as ViewHarness
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarMaintenance"
   when: windowShown
   visible: true
-
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
-  }
 
   function test_login_detached_argv() {
     var argv = Core.loginDetachedArgv("/home/u/.config/omarchy/plugins/othavi0.agent-bar", "claude")
@@ -408,41 +391,44 @@ TestCase {
     var dialogs = ViewHarness.findAll(view, function (item) {
       return item.confirmText !== undefined && String(item.title).indexOf("Update to ") === 0
     })
-    return [
-      shown(["Update to 10.4.0", "Update to ", "Updating…"]),
-      shown(["Restart shell"]),
-      shown(["Later"]),
-      shown(["Check for updates", "Checking…"]),
-      dialogs.length === 1 && dialogs[0].visible ? "open" : "-"
-    ].join(" ")
+    var state = {
+      update: shown(["Update to 10.4.0", "Update to ", "Updating…"]),
+      restart: shown(["Restart shell"]),
+      later: shown(["Later"]),
+      check: shown(["Check for updates", "Checking…"]),
+      dialog: dialogs.length === 1 && dialogs[0].visible ? "open" : "-"
+    }
+    return Object.keys(state)
+      .filter(function (name) { return state[name] !== "-" })
+      .map(function (name) { return name + ":" + state[name] })
+      .join(" ")
   }
 
   function failedUi(result) {
     return Core.maintenanceUiFromUpdateResult(Core.maintenanceUiUpdating(availableUi()), outcome(result, "10.3.1"))
   }
 
-  // Columns: update, restart, later, check, update dialog.
   function test_maintenance_view_buttons_per_phase() {
     var idle = Core.maintenanceUiIdle("10.3.1")
     var table = [
-      ["idle", idle, "- - - on -"],
-      ["checking", Core.maintenanceUiChecking(idle), "- - - off -"],
-      ["up_to_date", Core.maintenanceUiFromCheck(idle, checkFixture("up-to-date.json"), 0, "10.3.1"), "- - - on -"],
-      ["error", Core.maintenanceUiFromCheck(idle, "", 1, "10.3.1"), "- - - on -"],
-      ["update_available", availableUi(), "on - - - -"],
-      ["confirm", Core.maintenanceUiOpenUpdateConfirm(availableUi()), "on - - - open"],
-      ["updating", Core.maintenanceUiUpdating(availableUi()), "off - - - -"],
-      ["restart_required", failedUi("updated"), "- on on - -"],
-      ["fetch_failed", failedUi("fetch_failed"), "on - - on -"],
-      ["timed_out", failedUi("timed_out"), "on - - on -"],
-      ["locked", failedUi("locked"), "on - - on -"],
-      ["failed", failedUi("failed"), "on - - on -"],
-      ["local_changes", failedUi("local_changes"), "- - - on -"],
-      ["validation_failed", failedUi("validation_failed"), "- - - on -"],
-      ["failed at startup", Core.maintenanceUiFromUpdateResult(idle, outcome("failed", "10.3.1")), "- - - on -"]
+      ["idle", idle, "check:on"],
+      ["checking", Core.maintenanceUiChecking(idle), "check:off"],
+      ["up_to_date", Core.maintenanceUiFromCheck(idle, checkFixture("up-to-date.json"), 0, "10.3.1"), "check:on"],
+      ["error", Core.maintenanceUiFromCheck(idle, "", 1, "10.3.1"), "check:on"],
+      ["update_available", availableUi(), "update:on"],
+      ["confirm", Core.maintenanceUiOpenUpdateConfirm(availableUi()), "update:on dialog:open"],
+      ["updating", Core.maintenanceUiUpdating(availableUi()), "update:off"],
+      ["restart_required", failedUi("updated"), "restart:on later:on"],
+      ["fetch_failed", failedUi("fetch_failed"), "update:on check:on"],
+      ["timed_out", failedUi("timed_out"), "update:on check:on"],
+      ["locked", failedUi("locked"), "update:on check:on"],
+      ["failed", failedUi("failed"), "update:on check:on"],
+      ["local_changes", failedUi("local_changes"), "check:on"],
+      ["validation_failed", failedUi("validation_failed"), "check:on"],
+      ["failed at startup", Core.maintenanceUiFromUpdateResult(idle, outcome("failed", "10.3.1")), "check:on"]
     ]
     for (var i = 0; i < table.length; i++) {
-      var view = ViewHarness.createView(repoRoot, "MaintenanceView.qml", testCase, testCase,
+      var view = ViewHarness.createReal(repoRoot, "MaintenanceView.qml", testCase, testCase,
                                         { width: 480, agentService: fakeService(table[i][1]) })
       compare(viewState(view), table[i][2], table[i][0])
       view.destroy()
@@ -457,7 +443,7 @@ TestCase {
       ["restart_required", failedUi("updated"), ["Restart shell", "Later", "Uninstall Agent Bar"]]
     ]
     for (var i = 0; i < table.length; i++) {
-      var view = ViewHarness.createView(repoRoot, "MaintenanceView.qml", testCase, testCase,
+      var view = ViewHarness.createReal(repoRoot, "MaintenanceView.qml", testCase, testCase,
                                         { width: 480, agentService: fakeService(table[i][1]) })
       verify(typeof view.collectFocusTargets === "function", "MaintenanceView collects focus targets")
       var names = view.collectFocusTargets().map(function (t) { return String(t.Accessible.name) })
@@ -479,7 +465,7 @@ TestCase {
       + 'function confirmUpdate() { note("confirmUpdate") } '
       + 'function closeUpdateConfirm() { note("closeUpdateConfirm") } }', testCase)
     svc.maintenanceUi = Core.maintenanceUiOpenUpdateConfirm(failedUi("fetch_failed"))
-    var view = ViewHarness.createView(repoRoot, "MaintenanceView.qml", testCase, testCase,
+    var view = ViewHarness.createReal(repoRoot, "MaintenanceView.qml", testCase, testCase,
                                       { width: 480, agentService: svc })
     ViewHarness.buttonsWithText(view, ["Update to 10.4.0"])[0].clicked()
     ViewHarness.buttonsWithText(view, ["Check for updates"])[0].clicked()

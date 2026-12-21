@@ -281,9 +281,18 @@ fn setup_and_doctor_are_grammar_errors() {
 #[test]
 fn help_topics_accepted_and_rejected() {
     assert_eq!(parse(words(&["help"])).unwrap(), Command::Help(None));
-    for topic in HelpTopic::ALL {
+    for (word, topic) in [
+        ("status", HelpTopic::Status),
+        ("login", HelpTopic::Login),
+        ("config", HelpTopic::Config),
+        ("update", HelpTopic::Update),
+        ("uninstall", HelpTopic::Uninstall),
+        ("reset", HelpTopic::Reset),
+        ("help", HelpTopic::Help),
+        ("version", HelpTopic::Version),
+    ] {
         assert_eq!(
-            parse(words(&["help", topic.as_str()])).unwrap(),
+            parse(words(&["help", word])).unwrap(),
             Command::Help(Some(topic))
         );
     }
@@ -1011,13 +1020,10 @@ fn write_executable(path: &Path, body: &str) {
         std::fs::create_dir_all(parent).unwrap();
     }
     std::fs::write(path, body).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut perms = std::fs::metadata(path).unwrap().permissions();
-        perms.set_mode(0o755);
-        std::fs::set_permissions(path, perms).unwrap();
-    }
+    use std::os::unix::fs::PermissionsExt;
+    let mut perms = std::fs::metadata(path).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(path, perms).unwrap();
 }
 
 fn recording_shim_body(out: &Path) -> String {

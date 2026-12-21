@@ -25,11 +25,6 @@ QtObject {
     property color text: root.foreground
     property color border: root.accent
   }
-  readonly property QtObject tooltip: QtObject {
-    property color background: root.background
-    property color text: root.foreground
-    property color border: root.foreground
-  }
   readonly property QtObject menu: QtObject {
     property color background: root.background
     property color text: root.foreground

@@ -94,11 +94,7 @@ fn grok_window_minutes(period_type: Option<&str>) -> Option<NonZeroU32> {
 /// - `currentPeriod.end` or `billingPeriodEnd` → resetsAt
 /// - money-like fields discarded; never emits a `context` window
 /// - none of those shapes (plans without a published quota) → Ready, empty windows
-pub fn grok_from_billing_json(
-    bytes: &[u8],
-    now: OffsetDateTime,
-    _login_available: bool,
-) -> ProviderResult {
+pub fn grok_from_billing_json(bytes: &[u8], now: OffsetDateTime) -> ProviderResult {
     // Live CLI proxy wraps fields in `{ "config": { ... } }`; fixtures may be flat.
     let doc: GrokBillingDoc = match parse_grok_billing_doc(bytes) {
         Ok(doc) => doc,
@@ -240,8 +236,6 @@ struct CodexRateLimitsDoc {
     secondary: Option<CodexWindowRaw>,
     #[serde(default)]
     plan_type: Option<String>,
-    #[serde(default)]
-    credits: Option<Value>,
     #[serde(default, rename = "individualLimit")]
     individual_limit: Option<CodexIndividualLimitRaw>,
     #[serde(default, rename = "extraBuckets")]
@@ -335,8 +329,6 @@ pub fn codex_from_rate_limits_json(bytes: &[u8], now: OffsetDateTime) -> Provide
             }
         }
     }
-
-    let _ = doc.credits;
 
     // JSON-022F: never claimable here — the popup's `reset claude` command
     // only ever claims Claude resets, so Codex resets are display-only.
@@ -1806,7 +1798,7 @@ mod tests {
     fn grok_billing_weekly_window_discards_money() {
         let body = include_bytes!("../../tests/fixtures/providers/grok/billing-weekly.json");
         let now = datetime!(2026-07-27 12:00:00 UTC);
-        match grok_from_billing_json(body, now, true) {
+        match grok_from_billing_json(body, now) {
             ProviderResult::Ready { windows, plan, .. } => {
                 assert_eq!(windows.len(), 1);
                 assert_eq!(windows[0].id(), "weekly");
@@ -1824,7 +1816,7 @@ mod tests {
     fn grok_billing_ready_never_emits_context() {
         let body = include_bytes!("../../tests/fixtures/providers/grok/billing-weekly.json");
         let now = datetime!(2026-07-27 12:00:00 UTC);
-        match grok_from_billing_json(body, now, true) {
+        match grok_from_billing_json(body, now) {
             ProviderResult::Ready { windows, .. } => {
                 assert!(windows.iter().all(|w| w.id() != "context"));
             }
@@ -1837,7 +1829,7 @@ mod tests {
         let body =
             include_bytes!("../../tests/fixtures/providers/grok/billing-weekly-wrapped.json");
         let now = datetime!(2026-07-27 12:00:00 UTC);
-        let result = grok_from_billing_json(body, now, true);
+        let result = grok_from_billing_json(body, now);
         assert_no_money(&result);
         match result {
             ProviderResult::Ready { windows, .. } => {
@@ -1856,7 +1848,7 @@ mod tests {
         let json = br#"{"creditUsagePercent": 20.0,
             "currentPeriod": {"type": "USAGE_PERIOD_TYPE_MONTHLY", "end": "2026-09-01T00:00:00Z"},
             "subscriptionTiers": "pro"}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-08-07 12:00:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-08-07 12:00:00 UTC));
         match result {
             ProviderResult::Ready { windows, plan, .. } => {
                 assert_eq!(windows[0].id(), "monthly");
@@ -1870,7 +1862,7 @@ mod tests {
     #[test]
     fn grok_missing_period_type_stays_weekly() {
         let json = br#"{"creditUsagePercent": 10.0}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-08-07 12:00:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-08-07 12:00:00 UTC));
         match result {
             ProviderResult::Ready { windows, .. } => {
                 assert_eq!(windows[0].id(), "weekly");
@@ -1883,7 +1875,7 @@ mod tests {
     #[test]
     fn grok_credit_percent_wins_over_product_usage() {
         let json = br#"{"creditUsagePercent":40.0,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY"},"productUsage":[{"usagePercent":7.0}]}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-09-21 19:43:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-09-21 19:43:00 UTC));
         match result {
             ProviderResult::Ready { windows, .. } => {
                 assert_eq!(windows.len(), 1);
@@ -1897,7 +1889,7 @@ mod tests {
     #[test]
     fn grok_product_usage_keeps_the_higher_percent() {
         let json = br#"{"productUsage":[{"usagePercent":4.0},{"usagePercent":11.0}]}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-09-21 19:43:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-09-21 19:43:00 UTC));
         match result {
             ProviderResult::Ready { windows, .. } => {
                 assert_eq!(windows.len(), 1, "{windows:?}");
@@ -1912,7 +1904,7 @@ mod tests {
     #[test]
     fn grok_product_usage_percent_becomes_weekly_window() {
         let json = br#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","end":"2026-09-25T21:10:59.543182Z"},"productUsage":[{"product":"GrokBuild","usagePercent":7.0}]}}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-09-21 19:43:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-09-21 19:43:00 UTC));
         match result {
             ProviderResult::Ready { windows, .. } => {
                 assert_eq!(windows.len(), 1, "got {windows:?}");
@@ -1933,7 +1925,7 @@ mod tests {
     fn grok_credits_without_percent_is_ready_with_no_windows() {
         let body =
             include_bytes!("../../tests/fixtures/providers/grok/billing-credits-no-quota.json");
-        let result = grok_from_billing_json(body, datetime!(2026-08-26 12:00:00 UTC), true);
+        let result = grok_from_billing_json(body, datetime!(2026-08-26 12:00:00 UTC));
         assert_no_money(&result);
         match result {
             ProviderResult::Ready { windows, plan, .. } => {
@@ -1947,7 +1939,7 @@ mod tests {
     #[test]
     fn grok_monthly_limit_becomes_percentage_window() {
         let body = include_bytes!("../../tests/fixtures/providers/grok/billing-monthly-limit.json");
-        let result = grok_from_billing_json(body, datetime!(2026-08-26 12:00:00 UTC), true);
+        let result = grok_from_billing_json(body, datetime!(2026-08-26 12:00:00 UTC));
         assert_no_money(&result);
         match result {
             ProviderResult::Ready { windows, .. } => {
@@ -1968,7 +1960,7 @@ mod tests {
     #[test]
     fn grok_monthly_zero_limit_has_no_window() {
         let body = include_bytes!("../../tests/fixtures/providers/grok/billing-monthly-zero.json");
-        let result = grok_from_billing_json(body, datetime!(2026-08-26 12:00:00 UTC), true);
+        let result = grok_from_billing_json(body, datetime!(2026-08-26 12:00:00 UTC));
         assert_no_money(&result);
         match result {
             ProviderResult::Ready { windows, .. } => assert!(windows.is_empty()),
@@ -1979,7 +1971,7 @@ mod tests {
     #[test]
     fn grok_monthly_limit_without_used_has_no_window() {
         let json = br#"{"monthlyLimit": {"val": 100}, "billingPeriodEnd": "2026-09-01T00:00:00Z"}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-08-26 12:00:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-08-26 12:00:00 UTC));
         match result {
             ProviderResult::Ready { windows, .. } => assert!(windows.is_empty(), "{windows:?}"),
             other => panic!("expected ready, got {other:?}"),
@@ -1989,7 +1981,7 @@ mod tests {
     #[test]
     fn grok_scalar_amounts_never_fail_the_credits_payload() {
         let json = br#"{"creditUsagePercent": 33.0, "used": 12.5, "monthlyLimit": 200}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-08-26 12:00:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-08-26 12:00:00 UTC));
         match result {
             ProviderResult::Ready { windows, .. } => {
                 assert_eq!(windows.len(), 1);
@@ -1998,7 +1990,7 @@ mod tests {
             other => panic!("expected ready, got {other:?}"),
         }
         let json = br#"{"used": "12.5", "monthlyLimit": [200]}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-08-26 12:00:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-08-26 12:00:00 UTC));
         match result {
             ProviderResult::Ready { windows, .. } => assert!(windows.is_empty()),
             other => panic!("expected ready, got {other:?}"),
@@ -2009,7 +2001,7 @@ mod tests {
     fn grok_credit_percent_wins_over_monthly_limit() {
         let json =
             br#"{"creditUsagePercent": 40.0, "monthlyLimit": {"val": 100}, "used": {"val": 10}}"#;
-        let result = grok_from_billing_json(json, datetime!(2026-08-26 12:00:00 UTC), true);
+        let result = grok_from_billing_json(json, datetime!(2026-08-26 12:00:00 UTC));
         match result {
             ProviderResult::Ready { windows, .. } => {
                 assert_eq!(windows.len(), 1);
@@ -2517,7 +2509,7 @@ mod tests {
             ),
         ];
         for (body, expected) in cases {
-            let windows = ready_windows(grok_from_billing_json(body, now, true));
+            let windows = ready_windows(grok_from_billing_json(body, now));
             assert_eq!(windows.len(), 1, "got {windows:?}");
             assert_eq!(
                 windows[0].window_minutes().map(|m| m.get()),

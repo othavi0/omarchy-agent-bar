@@ -37,31 +37,19 @@ impl Drop for ExclusiveMaintenanceGuard {
 impl MaintenanceGate {
     pub fn open(path: impl Into<PathBuf>) -> io::Result<Self> {
         let path = path.into();
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let _file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(&path)?;
+        create_lock_file(&path)?;
         Ok(Self { path })
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
     pub fn lock_shared(&self) -> io::Result<SharedMaintenanceGuard> {
-        let file = self.reopen()?;
+        let file = open_lock_file(&self.path)?;
         // Prefer fs2 over std::fs::File locks (Rust 1.89+) for stable io::Error.
         FileExt::lock_shared(&file)?;
         Ok(SharedMaintenanceGuard { file })
     }
 
     pub fn try_lock_shared(&self) -> io::Result<Option<SharedMaintenanceGuard>> {
-        let file = self.reopen()?;
+        let file = open_lock_file(&self.path)?;
         match FileExt::try_lock_shared(&file) {
             Ok(()) => Ok(Some(SharedMaintenanceGuard { file })),
             Err(err) if err.kind() == io::ErrorKind::WouldBlock || is_lock_busy(&err) => Ok(None),
@@ -70,28 +58,35 @@ impl MaintenanceGate {
     }
 
     pub fn lock_exclusive(&self) -> io::Result<ExclusiveMaintenanceGuard> {
-        let file = self.reopen()?;
+        let file = open_lock_file(&self.path)?;
         FileExt::lock_exclusive(&file)?;
         Ok(ExclusiveMaintenanceGuard { file })
     }
 
     pub fn try_lock_exclusive(&self) -> io::Result<Option<ExclusiveMaintenanceGuard>> {
-        let file = self.reopen()?;
+        let file = open_lock_file(&self.path)?;
         match FileExt::try_lock_exclusive(&file) {
             Ok(()) => Ok(Some(ExclusiveMaintenanceGuard { file })),
             Err(err) if err.kind() == io::ErrorKind::WouldBlock || is_lock_busy(&err) => Ok(None),
             Err(err) => Err(err),
         }
     }
+}
 
-    fn reopen(&self) -> io::Result<File> {
-        OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(&self.path)
+pub fn create_lock_file(path: &Path) -> io::Result<File> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
     }
+    open_lock_file(path)
+}
+
+fn open_lock_file(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
 }
 
 fn is_lock_busy(err: &io::Error) -> bool {

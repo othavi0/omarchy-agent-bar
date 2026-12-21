@@ -8,7 +8,7 @@ use time::OffsetDateTime;
 
 use crate::cli::ProviderId;
 use crate::support::atomic_file::replace_atomically;
-use crate::support::maintenance_gate::SharedMaintenanceGate;
+use crate::support::maintenance_gate::{create_lock_file, SharedMaintenanceGate};
 
 pub const NOTIFICATION_STATE_VERSION: u32 = 2;
 
@@ -37,13 +37,6 @@ pub enum NotificationLevel {
 }
 
 impl NotificationLevel {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Warning => "warning",
-            Self::Critical => "critical",
-        }
-    }
-
     pub fn from_used_percent(used: f64) -> Option<Self> {
         if used >= CRITICAL_USED_PERCENT {
             Some(Self::Critical)
@@ -238,7 +231,7 @@ impl NotificationStateStore {
             .try_lock_shared()
             .map_err(io::Error::other)?
             .ok_or_else(|| io::Error::new(io::ErrorKind::WouldBlock, "maintenance blocked"))?;
-        let lock = open_lock(&self.paths.lock)?;
+        let lock = create_lock_file(&self.paths.lock)?;
         FileExt::lock_exclusive(&lock)?;
         let mut sorted = state.clone();
         sorted.sort_entries();
@@ -283,18 +276,6 @@ fn quarantine(path: &Path, bytes: &[u8], reason: &str) -> io::Result<()> {
         dest.display()
     );
     Ok(())
-}
-
-fn open_lock(path: &Path) -> io::Result<fs::File> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
 }
 
 #[cfg(test)]

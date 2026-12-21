@@ -5,14 +5,12 @@ mod fs;
 pub mod maintenance_gate;
 pub mod redact;
 
-pub use atomic_file::{replace_atomically, replace_atomically_with, FileMutator, StdFileMutator};
+pub use atomic_file::{replace_atomically_with, FileMutator, StdFileMutator};
 pub use clock::{Clock, SystemClock};
-pub use fs::{FileMetadata, FileSystem, RealFileSystem};
-pub use maintenance_gate::{
-    shared_gate, ExclusiveMaintenanceGuard, MaintenanceGate, SharedMaintenanceGate,
-    SharedMaintenanceGuard,
-};
-pub use redact::{redact_process_bytes, strip_ansi_and_controls};
+pub use fs::{FileSystem, RealFileSystem};
+pub use maintenance_gate::{ExclusiveMaintenanceGuard, MaintenanceGate, SharedMaintenanceGate};
 
 #[cfg(test)]
 pub use atomic_file::{AtomicFailPoint, FailingMutator};
+#[cfg(test)]
+pub use clock::FixedClock;

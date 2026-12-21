@@ -3,28 +3,12 @@ import QtTest
 import "../../CoreSettings.js" as Core
 import "../../CoreService.js" as Service
 import "../../CoreView.js" as View
+import "ViewHarness.js" as ViewHarness
 
-TestCase {
+RepoTestCase {
   id: testCase
   name: "AgentBarSettings"
   when: windowShown
-
-  property string repoRoot: {
-    var u = Qt.resolvedUrl(".")
-    var path = String(u).replace("file://", "")
-    if (path.endsWith("/"))
-      path = path.slice(0, -1)
-    var parts = path.split("/")
-    parts.pop(); parts.pop()
-    return parts.join("/")
-  }
-
-  function read(rel) {
-    var xhr = new XMLHttpRequest()
-    xhr.open("GET", "file://" + repoRoot + "/" + rel, false)
-    xhr.send()
-    return String(xhr.responseText || "")
-  }
 
   function test_default_settings_valid() {
     var d = Service.defaultSettings()
@@ -299,7 +283,7 @@ TestCase {
     verify(src.indexOf("credential") < 0 || src.toLowerCase().indexOf("no credential") >= 0)
     verify(src.indexOf("password") < 0)
     verify(src.indexOf("apiKey") < 0)
-    verify(!View.containsMoneyCopy(src))
+    verify(!ViewHarness.containsMoneyCopy(src))
     verify(src.indexOf("Text.RichText") < 0)
     verify(src.indexOf("Bar shows") >= 0)
     verify(src.indexOf("Chip number") < 0)
@@ -357,30 +341,18 @@ TestCase {
     verify(row.indexOf("Accessible.onPressAction: focusActivate()") >= 0)
   }
 
-  function blockEnd(src, start) {
-    var open = src.indexOf("{", start)
-    var depth = 0
-    for (var i = open; i < src.length; i++) {
-      if (src[i] === "{")
-        depth++
-      else if (src[i] === "}" && --depth === 0)
-        return i
-    }
-    return -1
-  }
-
   function test_popup_pins_the_settings_footer_outside_the_scroll() {
     var src = read("Popup.qml")
     var flick = src.indexOf("Flickable {")
     verify(flick > 0)
-    var flickEnd = blockEnd(src, flick)
+    var flickEnd = closingBraceIndex(src, flick)
     var footer = src.indexOf("SettingsFooter {")
     verify(footer > flickEnd, "the footer sits after the Flickable, never inside the scrolled content")
     verify(src.substring(flick, flickEnd).indexOf("anchors.bottom: footerArea.top") >= 0,
            "the scroll surface stops above the footer")
     verify(src.substring(flick, flickEnd).indexOf("contentMargins") < 0)
     var measured = src.indexOf("readonly property int measuredBodyHeight")
-    verify(src.substring(measured, blockEnd(src, measured)).indexOf("footerArea.implicitHeight") >= 0,
+    verify(src.substring(measured, closingBraceIndex(src, measured)).indexOf("footerArea.implicitHeight") >= 0,
            "the popup height budgets the footer")
     verify(src.indexOf("list = list.concat(settingsFooter.collectFocusTargets())") >= 0)
     verify(src.indexOf("Binding on tab { value: root.settingsTab }") >= 0,

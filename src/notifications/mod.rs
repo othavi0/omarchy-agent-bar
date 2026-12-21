@@ -242,8 +242,6 @@ mod tests {
                         stdout: String::new(),
                         stderr: String::new(),
                         timed_out: false,
-                        stdout_truncated: false,
-                        stderr_truncated: false,
                     })
                 } else {
                     Ok(ProcessOutput {
@@ -251,8 +249,6 @@ mod tests {
                         stdout: String::new(),
                         stderr: String::new(),
                         timed_out: false,
-                        stdout_truncated: false,
-                        stderr_truncated: false,
                     })
                 }
             })

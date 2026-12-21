@@ -1,6 +1,6 @@
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use fs2::FileExt;
 use time::OffsetDateTime;
@@ -9,6 +9,7 @@ use super::schema::{CacheDocument, CacheSchemaError, CachedProvider};
 use crate::cli::ProviderId;
 use crate::status::schema::ProviderStatus;
 use crate::support::atomic_file::replace_atomically;
+use crate::support::maintenance_gate::create_lock_file;
 use crate::support::maintenance_gate::SharedMaintenanceGate;
 
 /// Cache filesystem + lock paths.
@@ -25,14 +26,6 @@ impl CachePaths {
             document: root.join("status-v2.json"),
             lock: root.join("status.lock"),
         }
-    }
-
-    pub fn default_xdg() -> Self {
-        let base = std::env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-            .unwrap_or_else(|| PathBuf::from(".cache"));
-        Self::from_cache_home(base)
     }
 }
 
@@ -79,10 +72,6 @@ impl CacheStore {
         Self { paths, gate }
     }
 
-    pub fn paths(&self) -> &CachePaths {
-        &self.paths
-    }
-
     /// Load cache document. Missing file → empty. Corrupt → quarantine + empty.
     pub fn load(&self) -> Result<CacheDocument, CacheStoreError> {
         match fs::read(&self.paths.document) {
@@ -103,18 +92,13 @@ impl CacheStore {
         &self,
         id: ProviderId,
         entry: CachedProvider,
-        now: OffsetDateTime,
     ) -> Result<CacheDocument, CacheStoreError> {
-        self.merge_providers(vec![(id, entry)], now)
+        self.merge_providers(vec![(id, entry)])
     }
 
-    /// Merge every entry from one poll in a single load-modify-write: one
-    /// file lock, one `revision` bump, one atomic replace, however many
-    /// providers were collected.
     pub fn merge_providers(
         &self,
         entries: Vec<(ProviderId, CachedProvider)>,
-        _now: OffsetDateTime,
     ) -> Result<CacheDocument, CacheStoreError> {
         if entries.is_empty() {
             return self.load();
@@ -123,7 +107,7 @@ impl CacheStore {
             .gate
             .try_lock_shared()?
             .ok_or(CacheStoreError::MaintenanceBlocked)?;
-        let file_lock = open_lock(&self.paths.lock)?;
+        let file_lock = create_lock_file(&self.paths.lock)?;
         FileExt::lock_exclusive(&file_lock)?;
         let mut doc = self.load()?;
         for (id, entry) in entries {
@@ -185,18 +169,6 @@ fn strip_legacy_amp_cache_entry(value: &mut serde_json::Value) {
     }
 }
 
-fn open_lock(path: &Path) -> io::Result<fs::File> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-}
-
 /// Build a cache entry from a live provider status and TTL.
 pub fn entry_from_status(
     status: ProviderStatus,
@@ -218,6 +190,7 @@ mod tests {
     use super::*;
     use crate::status::schema::{DataSource, ProviderStatus};
     use crate::support::maintenance_gate::MaintenanceGate;
+    use std::path::Path;
     use std::sync::Arc;
     use time::macros::datetime;
 
@@ -280,9 +253,7 @@ mod tests {
             now,
             std::time::Duration::from_secs(300),
         );
-        store
-            .merge_provider(ProviderId::Claude, claude, now)
-            .unwrap();
+        store.merge_provider(ProviderId::Claude, claude).unwrap();
         let codex_status = ProviderStatus::ready(
             ProviderId::Codex,
             "Codex",
@@ -293,7 +264,7 @@ mod tests {
         )
         .unwrap();
         let codex = entry_from_status(codex_status, now, now, std::time::Duration::from_secs(90));
-        let doc = store.merge_provider(ProviderId::Codex, codex, now).unwrap();
+        let doc = store.merge_provider(ProviderId::Codex, codex).unwrap();
         assert_eq!(doc.revision, 2);
         assert!(doc.providers.contains_key("claude"));
         assert!(doc.providers.contains_key("codex"));
@@ -546,9 +517,7 @@ mod tests {
         )
         .unwrap();
         let entry = entry_from_status(status, now, now, std::time::Duration::from_secs(300));
-        store
-            .merge_provider(ProviderId::Claude, entry, now)
-            .unwrap();
+        store.merge_provider(ProviderId::Claude, entry).unwrap();
         let doc = store.load().unwrap();
         let entry = doc.get(ProviderId::Claude).expect("claude entry loads");
         assert_eq!(
@@ -585,9 +554,7 @@ mod tests {
             now,
             std::time::Duration::from_secs(300),
         );
-        let err = store
-            .merge_provider(ProviderId::Claude, entry, now)
-            .unwrap_err();
+        let err = store.merge_provider(ProviderId::Claude, entry).unwrap_err();
         assert!(matches!(err, CacheStoreError::MaintenanceBlocked));
         drop(exclusive);
     }
