@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [11.0.11] - 2026-12-21
+
+### Changed
+
+- test: fix two flaky process tests
+
 ## [11.0.10] - 2026-12-21
 
 ### Changed

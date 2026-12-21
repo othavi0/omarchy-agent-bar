@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "pluginId": "othavi0.agent-bar",
-  "version": "11.0.10",
+  "version": "11.0.11",
   "target": "x86_64-unknown-linux-gnu",
   "omarchyContract": 1,
   "minimumQuickshellVersion": "0.3.0",
-  "sourceCommit": "e6eab414cbb712719c09463b290b801a26cdf568",
-  "buildRun": "https://github.com/othavi0/omarchy-agent-bar/actions/runs/50907167352",
+  "sourceCommit": "7e971e066b7e2766cbc70e83963385d9af6b4632",
+  "buildRun": "https://github.com/othavi0/omarchy-agent-bar/actions/runs/50911429289",
   "files": [
     {
       "path": "BarWidget.qml",
@@ -82,7 +82,7 @@
     },
     {
       "path": "bin/agent-bar",
-      "sha256": "d51f7bbc859281a9b4a30ce49602ec6aa457d1fbbdc666854a46ecbae0aad084",
+      "sha256": "945295e00a62abd69e9808c19dee795b847c583056f9c96d43206ff0c48c1b24",
       "size": 3026720,
       "mode": "0755"
     },
@@ -214,7 +214,7 @@
     },
     {
       "path": "manifest.json",
-      "sha256": "159a88aad6b7f9280057ce916f942b4ba8677d4a3a6120ab41facc1a863cf393",
+      "sha256": "2a176a28cffe1858b17362ec656a34d4162157da44918d847ef67c29f1f86e66",
       "size": 628,
       "mode": "0644"
     },
